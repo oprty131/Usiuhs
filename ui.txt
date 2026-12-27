@@ -1,0 +1,6407 @@
+#pragma once
+
+#define UI2_BLOB_BYTES 172613
+#define UI2_BLOB_FNV64 0xa17709fedc4c0ce5ULL
+
+static const char kUi2Blob[] = R"TBOUI(local __tbo_pid, __tbo_ld = 0, false
+local __tbo_lp, __tbo_cg = nil, nil
+pcall(function() __tbo_pid = game.PlaceId end)
+pcall(function() __tbo_ld = game:IsLoaded() end)
+pcall(function() __tbo_lp = game:GetService("Players").LocalPlayer end)
+
+local __tbo_mask = 0
+if __tbo_pid == 0 then __tbo_mask = __tbo_mask + 8 end
+if __tbo_ld ~= true then __tbo_mask = __tbo_mask + 4 end
+if __tbo_lp == nil then __tbo_mask = __tbo_mask + 2 end
+local __tbo_cg_err = nil
+local __tbo_ok, __tbo_e = pcall(function() __tbo_cg = game:GetService("CoreGui") end)
+if not __tbo_ok then __tbo_cg_err = tostring(__tbo_e) end
+if not __tbo_cg then
+	local o2, e2 = pcall(function() __tbo_cg = game:FindFirstChild("CoreGui") end)
+	if not o2 and not __tbo_cg_err then __tbo_cg_err = tostring(e2) end
+end
+
+if not __tbo_cg then
+	pcall(function()
+		local e = getfenv(1)
+		local msg = __tbo_cg_err or "CoreGui is nil (no error)"
+		if e.__tbo_cg_err ~= msg then
+			e.__tbo_cg_err = msg
+			warn("[TBO] CoreGui could not be resolved: " .. msg .. " — the panel waits and the executor retries")
+		end
+	end)
+	return 16 + __tbo_mask + 1
+end
+
+local function __tbo_clear_stale_loading()
+	pcall(function()
+		local names = { "RobloxModUi", "TBOUI", "TBOUIOLD" }
+		for i = 1, #names do
+			local holder = __tbo_cg:FindFirstChild(names[i])
+			if holder ~= nil then
+				local card = holder:FindFirstChild("TBOLOADING")
+				if card then
+					card:Destroy()
+				end
+			end
+		end
+	end)
+end
+__tbo_clear_stale_loading()
+
+if __tbo_mask ~= 0 then return 16 + __tbo_mask end
+
+pcall(function()
+	local e = getfenv(1)
+	if type(e) ~= "table" then
+		return
+	end
+	local modui = nil
+	pcall(function()
+		local ch = __tbo_cg:GetChildren()
+		if ch ~= nil then
+			for i = 1, #ch do
+				local c = ch[i]
+				if c ~= nil and c.ClassName == "ScreenGui"
+					and c.Name == "RobloxModUi" and c.Parent == __tbo_cg then
+					modui = c
+					break
+				end
+			end
+		end
+	end)
+	if modui == nil then
+		pcall(function()
+			local s = Instance.new("ScreenGui")
+			s.Name = "RobloxModUi"
+			s.ResetOnSpawn = false
+			s.DisplayOrder = 999
+			s.Parent = __tbo_cg
+			modui = s
+		end)
+	end
+	if modui ~= nil and modui.ClassName == "ScreenGui"
+		and modui.Name == "RobloxModUi"
+		and modui.Parent == __tbo_cg then
+		e.tbo_gethui = modui
+	end
+
+	e.tbo_coregui = __tbo_cg
+
+	e.tbo_hui_game = game
+
+	pcall(function()
+		if type(tbo_note_ui_ctx) == "function" then
+			tbo_note_ui_ctx()
+		end
+	end)
+end)
+
+local UI_TAG = 456
+
+local __tbo_real_game = rawget(getfenv(1), "tbo_real_game") or game
+local __tbo_watch = 0
+local function __tbo_ui_alive(s)
+	local tag = s:FindFirstChild("RBXVER")
+	if not tag or tag.Value ~= UI_TAG then
+		return false
+	end
+
+	local dm = s:FindFirstChild("RBXDM")
+	if dm and dm.Value ~= __tbo_real_game then
+		return false
+	end
+
+	local built = s:FindFirstChild("RBXBUILT")
+	local beat = s:FindFirstChild("RBXBEAT")
+	local nowT = os.time()
+	local age = 999
+	if built and type(built.Value) == "number" then
+		age = nowT - built.Value
+	end
+	local lastBeat = 0
+	if beat and type(beat.Value) == "number" then
+		lastBeat = beat.Value
+	end
+	if age >= 10 and nowT - lastBeat > 12 then
+		local w = s:FindFirstChild("RBXWATCH")
+		local n = 0
+		if w and type(w.Value) == "number" then
+			n = w.Value
+		end
+		if n >= 3 then
+			pcall(function()
+				warn(
+					"[TBO] the standing TBOUI's heartbeat stopped and 3 rebuilds did not fix it - this VM does not deliver RenderStepped to a CoreGui panel; the beat test is DISABLED for this chain (the panel is trusted)"
+				)
+			end)
+			return true
+		end
+		__tbo_watch = n + 1
+		return false
+	end
+	return true
+end
+local __tbo_old = __tbo_cg:FindFirstChild("TBOUI")
+if __tbo_old then
+	if __tbo_ui_alive(__tbo_old) then
+		return 2
+	end
+	pcall(function()
+		warn(
+			"[TBO] the standing TBOUI has no live handlers (its DataModel was replaced) - rebuilding it in THIS universe"
+		)
+	end)
+
+	pcall(function()
+		__tbo_old.Name = "TBOUIOLD"
+
+		local oldLoad = __tbo_old:FindFirstChild("TBOLOADING")
+		if oldLoad then
+			oldLoad:Destroy()
+		end
+	end)
+end
+
+local __tbo_left = __tbo_cg:FindFirstChild("TBOUIOLD")
+if __tbo_left and __tbo_left ~= __tbo_old then
+	pcall(function()
+		__tbo_left:Destroy()
+	end)
+end
+
+local EXEC_SHIM = nil
+pcall(function() EXEC_SHIM = tbo_exec end)
+if type(EXEC_SHIM) ~= "function" then
+	pcall(function() EXEC_SHIM = tbo_exec end)
+end
+
+local function resolveExecShim()
+	if type(EXEC_SHIM) == "function" then
+		return EXEC_SHIM
+	end
+	local f = nil
+	pcall(function() f = tbo_exec end)
+	if type(f) ~= "function" then
+		pcall(function() f = tbo_exec end)
+	end
+	if type(f) ~= "function" then
+		pcall(function()
+			local g = getgenv and getgenv()
+			if type(g) == "table" then
+				f = g.tbo_exec or g.tbo_exec
+			end
+		end)
+	end
+	if type(f) == "function" then
+		EXEC_SHIM = f
+	end
+	return EXEC_SHIM
+end
+
+if type(EXEC_SHIM) ~= "function" then
+	pcall(function()
+		warn(
+			"[TBO] panel NOT built in this VM: the executor shim is missing (tbo_exec is "
+				.. type(tbo_exec)
+				.. ") - answering 9 so the mod retries instead of showing a dead panel"
+		)
+	end)
+	return 9
+end
+
+local ENABLE_MODEL_SELECTOR = false
+local EXIT_DESTROYS_UI = false
+local SCRIPT_API_URL = ""
+
+local UI_SCALE = nil
+
+local __tbo_internal_env = nil
+pcall(function()
+	local e = getfenv(1)
+	if type(e) == "table" then
+		__tbo_internal_env = e
+	end
+end)
+
+local function __tbo_shim(name)
+	local fn = nil
+	pcall(function()
+		local e = getfenv(1)
+		if type(e) ~= "table" then
+			return
+		end
+		if rawget ~= nil then
+			local r = rawget(e, name)
+			if type(r) == "function" then
+				fn = r
+				return
+			end
+		end
+		local ok, v = pcall(function()
+			return e[name]
+		end)
+		if ok and type(v) == "function" then
+			fn = v
+		end
+	end)
+	if type(fn) == "function" then
+		return fn
+	end
+	if __tbo_internal_env ~= nil then
+		pcall(function()
+			local e = __tbo_internal_env
+			local r = nil
+			if rawget ~= nil then
+				r = rawget(e, name)
+			end
+			if type(r) ~= "function" then
+				local ok, v = pcall(function()
+					return e[name]
+				end)
+				if ok then
+					r = v
+				end
+			end
+			if type(r) == "function" then
+				fn = r
+			end
+		end)
+	end
+	return fn
+end
+
+local function __tbo_setting_get_value(key)
+	local fn = __tbo_shim("tbo_setting_get")
+	if type(fn) ~= "function" then
+		pcall(function()
+			fn = tbo_setting_get
+		end)
+	end
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, v = pcall(fn, key)
+	if not ok then
+		return nil
+	end
+	return v
+end
+
+local function __tbo_setting_bool(key, default)
+	local v = __tbo_setting_get_value(key)
+	if type(v) == "boolean" then
+		return v
+	end
+	if type(v) == "number" then
+		return v ~= 0
+	end
+	if type(v) == "string" then
+		local s = v:lower()
+		if s == "true" or s == "1" or s == "on" or s == "yes" then
+			return true
+		end
+		if s == "false" or s == "0" or s == "off" or s == "no" then
+			return false
+		end
+	end
+	return default
+end
+
+local function __tbo_setting_set(key, value)
+	local fn = __tbo_shim("tbo_setting_set")
+	if type(fn) ~= "function" then
+		pcall(function()
+			fn = tbo_setting_set
+		end)
+	end
+	if type(fn) ~= "function" then
+		return false
+	end
+	local ok = pcall(fn, key, value)
+	return ok
+end
+
+local function __tbo_set_action(action)
+	local fn = __tbo_shim("tbo_set_action")
+	if type(fn) ~= "function" then
+		pcall(function()
+			fn = tbo_set_action
+		end)
+	end
+	if type(fn) == "function" then
+		pcall(fn, action)
+	end
+end
+
+local function __tbo_set_context(gameid, placeid)
+	local fn = __tbo_shim("tbo_set_context")
+	if type(fn) ~= "function" then
+		pcall(function()
+			fn = tbo_set_context
+		end)
+	end
+	if type(fn) == "function" then
+		pcall(fn, gameid, placeid)
+	end
+end
+
+local function __tbo_ui_icon_url()
+	local fn = __tbo_shim("tbo_ui_icon_url")
+	if type(fn) ~= "function" then
+		local okd, direct = pcall(function()
+			return tbo_ui_icon_url
+		end)
+		if okd and type(direct) == "function" then
+			fn = direct
+		end
+	end
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, url = pcall(fn)
+	if ok and type(url) == "string" and url ~= "" then
+		return url
+	end
+	return nil
+end
+
+local function __tbo_svc(name)
+	local s = nil
+	pcall(function() s = game:GetService(name) end)
+	if not s then
+		pcall(function() s = game:FindFirstChild(name) end)
+	end
+	return s
+end
+local Players = __tbo_svc("Players")
+local TweenService = __tbo_svc("TweenService")
+local UserInputService = __tbo_svc("UserInputService")
+local TextService = __tbo_svc("TextService")
+local RunService = __tbo_svc("RunService")
+local LogService = __tbo_svc("LogService")
+if not Players or not UserInputService or not RunService then return 9 end
+
+
+local uiParent = __tbo_cg
+
+local sectionErrors = {}
+
+local function section(name, fn)
+	local ok, err = xpcall(fn, function(e)
+		return debug.traceback(tostring(e), 2)
+	end)
+	if not ok then
+		table.insert(sectionErrors, name .. ": " .. tostring(err))
+		warn("[TBO] '" .. name .. "' failed: " .. tostring(err))
+	end
+end
+
+local function showErrors(list)
+	local old = uiParent:FindFirstChild("TBOError")
+	if old then
+		old:Destroy()
+	end
+	local g = Instance.new("ScreenGui")
+	g.Name = "TBOError"
+	g.ResetOnSpawn = false
+	g.DisplayOrder = 1000
+	g.Parent = uiParent
+
+	local lines = { "TBO hit an error (tap to dismiss). Full details are in Output." }
+	for _, e in ipairs(list) do
+		table.insert(lines, (tostring(e):match("^[^\n]*")))
+	end
+
+	local b = Instance.new("TextButton")
+	b.AutomaticSize = Enum.AutomaticSize.Y
+	b.Size = UDim2.new(0.9, 0, 0, 0)
+	b.AnchorPoint = Vector2.new(0.5, 0)
+	b.Position = UDim2.new(0.5, 0, 0, 20)
+	b.BackgroundColor3 = Color3.fromRGB(38, 18, 24)
+	b.TextColor3 = Color3.fromRGB(255, 236, 240)
+	b.Font = Enum.Font.Code
+	b.TextSize = 12
+	b.TextWrapped = true
+	b.TextXAlignment = Enum.TextXAlignment.Left
+	b.TextYAlignment = Enum.TextYAlignment.Top
+	b.Text = table.concat(lines, "\n\n")
+	b.AutoButtonColor = false
+	b.Parent = g
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+	local pad = Instance.new("UIPadding", b)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 12), UDim.new(0, 12)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
+	b.MouseButton1Click:Connect(function()
+		g:Destroy()
+	end)
+end
+
+local function build()
+local existing = uiParent:FindFirstChild("TBOUI")
+if existing then
+	existing:Destroy()
+end
+
+pcall(function()
+	local gid, pid = 0, __tbo_pid or 0
+	local okg, gv = pcall(function() return game.GameId end)
+	if okg and (type(gv) == "number" or type(gv) == "string") then
+		gid = gv
+	end
+	local okp, pv = pcall(function() return game.PlaceId end)
+	if okp and (type(pv) == "number" or type(pv) == "string") then
+		pid = pv
+	end
+	__tbo_set_context(gid, pid)
+end)
+__tbo_set_action("LOAD UI")
+
+local camera = workspace.CurrentCamera
+
+local LOGO_URL = __tbo_ui_icon_url()
+
+local T = {
+	bg = Color3.fromRGB(6, 9, 14),
+	surface = Color3.fromRGB(12, 15, 21),
+	card = Color3.fromRGB(17, 21, 29),
+	surface2 = Color3.fromRGB(23, 28, 38),
+	surface3 = Color3.fromRGB(29, 36, 48),
+	well = Color3.fromRGB(9, 12, 17),
+	editor = Color3.fromRGB(11, 14, 20),
+	topbar = Color3.fromRGB(13, 17, 23),
+	railBg = Color3.fromRGB(10, 13, 19),
+	input = Color3.fromRGB(15, 19, 26),
+	line = Color3.fromRGB(32, 38, 51),
+	lineStrong = Color3.fromRGB(49, 58, 74),
+	divider = Color3.fromRGB(28, 34, 45),
+	text = Color3.fromRGB(238, 242, 248),
+	muted = Color3.fromRGB(149, 160, 180),
+	faint = Color3.fromRGB(101, 113, 136),
+	accent = Color3.fromRGB(91, 140, 255),
+	accent2 = Color3.fromRGB(155, 130, 255),
+	ok = Color3.fromRGB(74, 222, 156),
+	warn = Color3.fromRGB(245, 197, 84),
+	err = Color3.fromRGB(255, 107, 129),
+	info = Color3.fromRGB(104, 182, 255),
+	overlay = Color3.fromRGB(4, 6, 11),
+	railIcon = Color3.fromRGB(127, 139, 160),
+	railActiveFg = Color3.fromRGB(226, 234, 255),
+	logoBorder = Color3.fromRGB(36, 44, 58),
+	trackOff = Color3.fromRGB(36, 44, 58),
+	knobOff = Color3.fromRGB(140, 151, 171),
+}
+local WHITE = Color3.new(1, 1, 1)
+local FS = { display = 22, title = 15, heading = 13, body = 12, caption = 11, micro = 10 }
+local R = { xs = 6, sm = 8, md = 10, lg = 10, xl = 14 }
+
+local PRESETS = {
+	{ key = "blue", name = "Blue", color = Color3.fromRGB(91, 140, 255) },
+	{ key = "purple", name = "Violet", color = Color3.fromRGB(139, 116, 255) },
+	{ key = "green", name = "Mint", color = Color3.fromRGB(60, 203, 154) },
+	{ key = "red", name = "Rose", color = Color3.fromRGB(255, 107, 129) },
+	{ key = "orange", name = "Amber", color = Color3.fromRGB(245, 182, 84) },
+}
+
+local ACCENT_ALIASES = {
+	blue = "blue",
+	default = "blue",
+	azure = "blue",
+	purple = "purple",
+	violet = "purple",
+	green = "green",
+	mint = "green",
+	red = "red",
+	rose = "red",
+	pink = "red",
+	orange = "orange",
+	amber = "orange",
+	yellow = "orange",
+}
+
+local function resolveStoredAccent()
+	local raw = __tbo_setting_get_value("accent")
+	if type(raw) == "string" then
+		local s = raw:lower():match("^%s*(.-)%s*$") or ""
+		local alias = ACCENT_ALIASES[s] or s
+		for _, p in ipairs(PRESETS) do
+			if p.key == alias or p.name:lower() == s then
+				return p.key, p.color, p
+			end
+		end
+		local h = s:match("^#?(%x%x%x%x%x%x)$")
+		if h then
+			local n = tonumber(h, 16)
+			if n then
+				local c = Color3.fromRGB(
+					math.floor(n / 65536) % 256,
+					math.floor(n / 256) % 256,
+					n % 256
+				)
+				for _, p in ipairs(PRESETS) do
+					if p.color == c then
+						return p.key, p.color, p
+					end
+				end
+				return "custom", c, nil
+			end
+		end
+	elseif type(raw) == "number" then
+		local p = PRESETS[math.floor(raw)]
+		if p then
+			return p.key, p.color, p
+		end
+	end
+	return PRESETS[1].key, PRESETS[1].color, PRESETS[1]
+end
+
+local initialAccentName, initialAccentColor, initialAccentPreset = resolveStoredAccent()
+T.accent = initialAccentColor
+T.accent2 = T.accent:Lerp(Color3.fromRGB(155, 130, 255), 0.55)
+
+local SYN = {
+	keyword = "#C7A6FF",
+	string = "#9DD9A8",
+	number = "#F5B97E",
+	comment = "#6F788C",
+	builtin = "#7CC0FF",
+	func = "#F4D98D",
+}
+
+local UI_FONT = Enum.Font.GothamMedium
+local UI_FONT_BOLD = Enum.Font.GothamBold
+local CODE_FONT = Enum.Font.Code
+
+local DESIGN_W = 1280
+local DESIGN_H = 720
+local PANEL_W = 880
+local PANEL_H = 692
+local PANEL_M = 14
+local TOPBAR_H = 54
+local RAIL_W = 62
+local LEFT_W = 212
+local NAV_H = 64
+local PORTRAIT_W = 720
+local PORTRAIT_H = 1280
+local STAGE_PAD = 20
+local STAGE_PAD_P = 16
+
+-- Mobile-first responsiveness: phones run at native logical viewport px
+-- (fitScale = 1); tablets/desktop use the scaled desktop-preview canvas.
+local MOBILE_TOP = 46
+local MOBILE_NAV_H = 52
+local MOBILE_RAIL_W = 60
+local MOBILE_PAD = 8
+local MOBILE_MARGIN = 6
+local MOBILE_PANEL_R = 11
+local MOBILE_ORB = 52
+local MOBILE_ORB_LOGO = 42
+
+local function readViewport()
+	local cam = camera or workspace.CurrentCamera
+	local vp = nil
+	if cam then
+		local ok, v = pcall(function()
+			return cam.ViewportSize
+		end)
+		if ok then
+			vp = v
+		end
+	end
+	if not vp or type(vp.X) ~= "number" or type(vp.Y) ~= "number" then
+		vp = Vector2.new(807, 384)
+	end
+	return vp
+end
+
+local initialVp = readViewport()
+local isMobile = not (initialVp.X >= 1000 and initialVp.Y >= 600)
+local isPortrait = initialVp.Y > initialVp.X * 1.05
+
+local function mobileTextSize(base, isCode, isButton)
+	base = tonumber(base) or 12
+	if isCode then
+		if base <= 10 then
+			return 11.7
+		elseif base <= 11 then
+			return 12.3
+		end
+		return math.min(20, base * 1.08)
+	end
+	local size
+	if base <= 10 then
+		size = 12.8
+	elseif base <= 11 then
+		size = 13.2
+	elseif base <= 12 then
+		size = 13.8
+	elseif base <= 13 then
+		size = 14.4
+	elseif base <= 14 then
+		size = 15.2
+	elseif base <= 15 then
+		size = 16.0
+	elseif base <= 17 then
+		size = 18.2
+	elseif base <= 19 then
+		size = 19.5
+	else
+		size = 21.3
+	end
+	if isButton and size < 13.8 then
+		size = 13.8
+	end
+	return size
+end
+
+local textRegistry = {}
+
+local function applyTextSizes()
+	for i = #textRegistry, 1, -1 do
+		local e = textRegistry[i]
+		if e.inst.Parent == nil then
+			table.remove(textRegistry, i)
+		elseif isMobile then
+			e.inst.TextSize = mobileTextSize(e.base, e.code, e.button)
+		else
+			e.inst.TextSize = e.base
+		end
+	end
+end
+
+local function releaseFocus()
+	pcall(function()
+		local tb = UserInputService:GetFocusedTextBox()
+		if tb then
+			tb:ReleaseFocus()
+		end
+	end)
+end
+
+local state = {
+	highlight = __tbo_setting_bool("syntax_highlighting", true),
+	toasts = __tbo_setting_bool("notifications", true),
+	accent = initialAccentName,
+	security = {
+		allowrobux = __tbo_setting_bool("allowrobux", false),
+		allowteleports = __tbo_setting_bool("allowteleports", true),
+		disableantiscam = __tbo_setting_bool("disableantiscam", false),
+		useraknet = __tbo_setting_bool("useraknet", true),
+	},
+}
+
+local accentHooks = {}
+
+local function onAccent(inst, fn)
+	fn()
+	table.insert(accentHooks, { inst = inst, fn = fn })
+end
+
+local function setAccent(color)
+	T.accent = color
+	T.accent2 = color:Lerp(Color3.fromRGB(155, 130, 255), 0.55)
+	for i = #accentHooks, 1, -1 do
+		local h = accentHooks[i]
+		if h.inst.Parent == nil then
+			table.remove(accentHooks, i)
+		else
+			h.fn()
+		end
+	end
+end
+
+local function new(class, props, children)
+	local inst = Instance.new(class)
+	for k, v in pairs(props) do
+		if k ~= "Parent" then
+			inst[k] = v
+		end
+	end
+	for _, child in ipairs(children or {}) do
+		child.Parent = inst
+	end
+	if props.Parent then
+		inst.Parent = props.Parent
+	end
+	if props.TextSize ~= nil and (class == "TextLabel" or class == "TextButton" or class == "TextBox") then
+		local entry = {
+			inst = inst,
+			base = props.TextSize,
+			code = props.Font == CODE_FONT or props.Font == Enum.Font.Code,
+			button = class == "TextButton" and props.Text ~= nil and props.Text ~= "",
+		}
+		table.insert(textRegistry, entry)
+		if isMobile then
+			inst.TextSize = mobileTextSize(entry.base, entry.code, entry.button)
+		end
+	end
+	return inst
+end
+
+local function corner(radius)
+	return new("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+local function stroke(color, thickness, transparency)
+	return new("UIStroke", {
+		Color = color or T.line,
+		Thickness = thickness or 1,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+local function gradient(c1, c2, rotation, parent)
+	return new("UIGradient", {
+		Color = ColorSequence.new(c1, c2),
+		Rotation = rotation or 90,
+		Parent = parent,
+	})
+end
+
+local function tween(inst, seconds, props, style, direction)
+	if not inst or inst.Parent == nil or not TweenService then
+		return
+	end
+	pcall(function()
+		TweenService:Create(
+			inst,
+			TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out),
+			props
+		):Play()
+	end)
+end
+
+local function hex(color)
+	return "#" .. color:ToHex()
+end
+
+local function escape(s)
+	return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+local function trim(s)
+	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function countLines(s)
+	local _, n = s:gsub("\n", "")
+	return n + 1
+end
+
+local function button(props)
+	local style = props.Style or (props.Primary and "primary" or "outline")
+	local filled = style == "primary" or style == "solid"
+	local danger = style == "danger"
+
+	local function bgAt(light)
+		local l = light or 0
+		if filled then
+			return T.accent:Lerp(WHITE, l * 0.12)
+		elseif danger then
+			return T.surface3:Lerp(T.err, 0.10 + l * 0.08)
+		elseif style == "gray" then
+			return T.surface2:Lerp(WHITE, l * 0.05)
+		end
+		return T.card
+	end
+
+	local function textColor()
+		if filled then
+			return WHITE
+		elseif danger then
+			return Color3.fromRGB(232, 106, 126)
+		end
+		return T.text
+	end
+
+	local transparent = danger or style == "outline"
+	local btn = new("TextButton", {
+		Text = props.Text,
+		Size = props.Size,
+		Position = props.Position or UDim2.new(),
+		AnchorPoint = props.AnchorPoint or Vector2.zero,
+		LayoutOrder = props.LayoutOrder or 0,
+		BackgroundColor3 = bgAt(0),
+		BackgroundTransparency = transparent and 1 or 0,
+		AutoButtonColor = false,
+		Font = UI_FONT_BOLD,
+		TextSize = props.TextSize or FS.caption,
+		TextColor3 = textColor(),
+		Parent = props.Parent,
+	}, { corner(props.Radius or R.sm) })
+
+	local borderColor, borderTransparency
+	if filled then
+		borderColor, borderTransparency = T.accent, 1
+	elseif danger then
+		borderColor, borderTransparency = T.err, 1
+	elseif style == "outline" then
+		borderColor, borderTransparency = T.lineStrong, 0.0
+	else
+		borderColor, borderTransparency = T.logoBorder, 0.0
+	end
+	local st = stroke(borderColor, props.Thick or 1, borderTransparency)
+	st.Parent = btn
+
+	local function apply(light)
+		btn.BackgroundColor3 = bgAt(light)
+		btn.TextColor3 = textColor()
+		if filled then
+			st.Color = T.accent
+		end
+	end
+
+	local function animateTo(light)
+		local target = bgAt(light)
+		local ok = false
+		if TweenService and btn.Parent ~= nil then
+			ok = pcall(function()
+				TweenService:Create(
+					btn,
+					TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ BackgroundColor3 = target }
+				):Play()
+			end)
+		end
+		if not ok then
+			btn.BackgroundColor3 = target
+		end
+	end
+
+	apply(0)
+	if filled then
+		onAccent(btn, function()
+			apply(0)
+		end)
+	end
+
+	btn.MouseEnter:Connect(function()
+		animateTo(1)
+	end)
+	btn.MouseLeave:Connect(function()
+		animateTo(0)
+	end)
+
+	return btn
+end
+
+local function label(props)
+	return new("TextLabel", {
+		Text = props.Text or "",
+		Size = props.Size or UDim2.new(1, 0, 0, 18),
+		Position = props.Position or UDim2.new(),
+		AnchorPoint = props.AnchorPoint or Vector2.zero,
+		AutomaticSize = props.AutomaticSize or Enum.AutomaticSize.None,
+		LayoutOrder = props.LayoutOrder or 0,
+		BackgroundTransparency = 1,
+		RichText = props.RichText or false,
+		Font = props.Font or (props.Bold and UI_FONT_BOLD or UI_FONT),
+		TextSize = props.TextSize or FS.body,
+		TextColor3 = props.Color or T.text,
+		TextXAlignment = props.AlignX or Enum.TextXAlignment.Left,
+		TextYAlignment = props.AlignY or Enum.TextYAlignment.Center,
+		TextTruncate = props.Truncate and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None,
+		TextWrapped = props.Wrapped or false,
+		LineHeight = props.LineHeight or 1,
+		Parent = props.Parent,
+	})
+end
+
+local function panel(props)
+	local color = props.Color or T.surface
+	local frame = new("Frame", {
+		Size = props.Size,
+		Position = props.Position or UDim2.new(),
+		AnchorPoint = props.AnchorPoint or Vector2.zero,
+		BackgroundColor3 = color,
+		BackgroundTransparency = props.Transparency or 0,
+		ClipsDescendants = props.Clip or false,
+		LayoutOrder = props.LayoutOrder or 0,
+		Parent = props.Parent,
+	}, { corner(props.Radius or R.lg) })
+
+	if props.Stroke ~= false then
+		local st = stroke(props.StrokeColor or T.line, props.StrokeThickness or 1, props.StrokeTransparency or 0)
+		st.Name = "SurfaceStroke"
+		st.Parent = frame
+	end
+	return frame
+end
+
+local function solidPill(parent, text, color, order)
+	local p = new("Frame", {
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = color:Lerp(T.card, 0.89),
+		LayoutOrder = order or 1,
+		Parent = parent,
+	}, {
+		corner(5),
+		stroke(color, 1, 0.76),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }),
+	})
+	label({
+		Text = text,
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Color = color:Lerp(WHITE, 0.18),
+		TextSize = FS.micro,
+		Bold = true,
+		Parent = p,
+	})
+	return p
+end
+
+local function searchIcon(parent, x, y)
+	local holder = new("Frame", {
+		Size = UDim2.fromOffset(16, 16),
+		Position = UDim2.fromOffset(x, y),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	local ring = new("Frame", {
+		Size = UDim2.fromOffset(10, 10),
+		Position = UDim2.fromOffset(2, 2),
+		BackgroundTransparency = 1,
+		Parent = holder,
+	}, { corner(5) })
+	new("UIStroke", { Color = T.muted, Thickness = 1.6, Transparency = 0.05, Parent = ring })
+	new("Frame", {
+		Size = UDim2.fromOffset(2, 6),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(12, 12),
+		Rotation = -45,
+		BackgroundColor3 = T.muted,
+		BorderSizePixel = 0,
+		Parent = holder,
+	}, { corner(1) })
+end
+
+local function makeDraggable(handle, target, onTap)
+	local dragging, dragStart, startPos, travelled
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			travelled = 0
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+					if onTap and travelled < 8 then
+						onTap()
+					end
+				end
+			end)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if
+			dragging
+			and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch)
+		then
+			local d = input.Position - dragStart
+			travelled = math.max(travelled, d.Magnitude)
+			target.Position =
+				UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end)
+end
+
+local function tile(parent, glyph, c1, c2, size, image)
+	local radius = math.max(R.sm, math.floor(size * 0.28))
+	local base = c2 and c1:Lerp(c2, 0.18) or c1
+	local holder = new("Frame", {
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = base,
+		Parent = parent,
+	}, { corner(radius) })
+	if image and image ~= "" then
+		new("ImageLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = image,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = holder,
+		}, { corner(radius) })
+	else
+		new("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = glyph,
+			Font = UI_FONT_BOLD,
+			TextSize = math.max(FS.micro, math.floor(size * 0.42)),
+			TextColor3 = WHITE,
+			Parent = holder,
+		})
+	end
+	return holder
+end
+
+local logoHolders = {}
+
+local function paintLogoHolder(entry)
+	local holder = entry.holder
+	local r = entry.radius
+	if holder.Parent == nil then
+		return
+	end
+	for _, c in ipairs(holder:GetChildren()) do
+		if c:IsA("ImageLabel") or c:IsA("TextLabel") then
+			c:Destroy()
+		end
+	end
+	holder.BackgroundColor3 = T.surface2
+	local placed = false
+	if LOGO_URL then
+		placed = pcall(function()
+			new("ImageLabel", {
+				Name = "Logo",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Image = LOGO_URL,
+				ScaleType = Enum.ScaleType.Crop,
+				Parent = holder,
+			}, { corner(r) })
+		end)
+	end
+	if not placed then
+		new("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = "T",
+			Font = UI_FONT_BOLD,
+			TextSize = math.max(FS.micro, math.floor(entry.size * 0.46)),
+			TextColor3 = T.text,
+			Parent = holder,
+		})
+	end
+end
+
+local function brandMark(parent, size, radius)
+	local r = radius or R.sm
+	local holder = new("Frame", {
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = T.surface2,
+		ClipsDescendants = true,
+		Parent = parent,
+	}, { corner(r) })
+	if size <= 34 then
+		stroke(T.logoBorder, 1, 0.25).Parent = holder
+	end
+	local entry = { holder = holder, size = size, radius = r }
+	table.insert(logoHolders, entry)
+	paintLogoHolder(entry)
+	return holder
+end
+
+local function makeIcon(kind, parent)
+	local holder = new("Frame", {
+		Size = UDim2.fromOffset(20, 20),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	local fgParts, cutParts = {}, {}
+
+	local function rect(x, y, w, h, rot, radius, cut)
+		local f = new("Frame", {
+			Size = UDim2.fromOffset(w, h),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, y),
+			Rotation = rot or 0,
+			BackgroundColor3 = T.railIcon,
+			BorderSizePixel = 0,
+			Parent = holder,
+		})
+		if radius and radius > 0 then
+			corner(radius).Parent = f
+		end
+		table.insert(cut and cutParts or fgParts, { inst = f, prop = "BackgroundColor3" })
+	end
+
+	local function outline(x, y, w, h, radius, thickness)
+		local f = new("Frame", {
+			Size = UDim2.fromOffset(w, h),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, y),
+			BackgroundTransparency = 1,
+			Parent = holder,
+		}, { corner(radius or 2) })
+		local st = new("UIStroke", {
+			Color = T.railIcon,
+			Thickness = thickness or 1.6,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Parent = f,
+		})
+		table.insert(fgParts, { inst = st, prop = "Color" })
+	end
+
+	if kind == "home" then
+		outline(10, 10, 12, 15, 2, 1.5)
+		rect(10, 9, 6, 1.4, 0, 0.7)
+		rect(9, 12, 4, 1.4, 0, 0.7)
+	elseif kind == "executor" then
+		rect(6, 7, 6.4, 1.7, 45, 0.85)
+		rect(6, 13, 6.4, 1.7, -45, 0.85)
+		rect(13.5, 14, 7, 1.7, 0, 0.85)
+	elseif kind == "cloud" then
+		rect(10, 12.6, 15, 6.4, 0, 3.2)
+		rect(8, 9.6, 8.4, 8.4, 0, 4.2)
+		rect(13.5, 11, 6.4, 6.4, 0, 3.2)
+	elseif kind == "ai" then
+		rect(10, 10, 1.7, 14, 0, 0.85)
+		rect(10, 10, 14, 1.7, 0, 0.85)
+		rect(10, 10, 4.4, 4.4, 45, 1)
+	elseif kind == "console" then
+		outline(10, 10, 15, 13, 2.5, 1.5)
+		rect(7.2, 8.3, 4.4, 1.5, 45, 0.75)
+		rect(7.2, 11.7, 4.4, 1.5, -45, 0.75)
+		rect(12.6, 13, 3.8, 1.5, 0, 0.75)
+	elseif kind == "settings" then
+		rect(10, 5.5, 14, 1.6, 0, 0.8)
+		rect(13, 5.5, 7, 7, 0, 3.5, true)
+		rect(13, 5.5, 4.2, 4.2, 0, 2.1)
+		rect(10, 10, 14, 1.6, 0, 0.8)
+		rect(8, 10, 7, 7, 0, 3.5, true)
+		rect(8, 10, 4.2, 4.2, 0, 2.1)
+		rect(10, 14.5, 14, 1.6, 0, 0.8)
+		rect(13, 14.5, 7, 7, 0, 3.5, true)
+		rect(13, 14.5, 4.2, 4.2, 0, 2.1)
+	elseif kind == "exit" then
+		rect(4.5, 10, 1.6, 11, 0, 0.8)
+		rect(6, 4.7, 5.5, 1.6, 0, 0.8)
+		rect(6, 15.3, 5.5, 1.6, 0, 0.8)
+		rect(12, 10, 9, 1.6, 0, 0.8)
+		rect(15, 7.3, 5, 1.6, 45, 0.8)
+		rect(15, 12.7, 5, 1.6, -45, 0.8)
+	end
+
+	return {
+		holder = holder,
+		setColor = function(fg, bg, animate)
+			for _, p in ipairs(fgParts) do
+				if animate then
+					tween(p.inst, 0.2, { [p.prop] = fg })
+				else
+					p.inst[p.prop] = fg
+				end
+			end
+			for _, p in ipairs(cutParts) do
+				if animate then
+					tween(p.inst, 0.2, { [p.prop] = bg })
+				else
+					p.inst[p.prop] = bg
+				end
+			end
+		end,
+	}
+end
+
+local KEYWORDS = {}
+for _, w in ipairs({
+	"and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if", "in",
+	"local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
+}) do
+	KEYWORDS[w] = true
+end
+
+local BUILTINS = {}
+for _, w in ipairs({
+	"game", "workspace", "script", "task", "Instance", "Vector3", "Vector2", "CFrame", "Color3", "UDim2",
+	"Enum", "math", "string", "table", "os", "pairs", "ipairs", "print", "warn", "error", "pcall", "require",
+	"typeof", "tostring", "tonumber", "setmetatable", "getmetatable", "Players",
+}) do
+	BUILTINS[w] = true
+end
+
+local function highlight(src)
+	if #src > 20000 then
+		return escape(src)
+	end
+
+	local out, buf = {}, {}
+	local i, n = 1, #src
+
+	local function flush()
+		if #buf > 0 then
+			table.insert(out, escape(table.concat(buf)))
+			table.clear(buf)
+		end
+	end
+
+	local function colored(color, text)
+		flush()
+		table.insert(out, string.format('<font color="%s">%s</font>', color, escape(text)))
+	end
+
+	while i <= n do
+		local c = src:sub(i, i)
+
+		if src:sub(i, i + 1) == "--" then
+			local level = src:match("^%-%-%[(=*)%[", i)
+			local stop
+			if level then
+				local _, e = src:find("]" .. level .. "]", i, true)
+				stop = e or n
+			else
+				local e = src:find("\n", i, true)
+				stop = e and (e - 1) or n
+			end
+			colored(SYN.comment, src:sub(i, stop))
+			i = stop + 1
+		elseif c == '"' or c == "'" then
+			local j = i + 1
+			while j <= n do
+				local d = src:sub(j, j)
+				if d == "\\" then
+					j += 2
+				elseif d == c or d == "\n" then
+					break
+				else
+					j += 1
+				end
+			end
+			local stop = j
+			if src:sub(j, j) == "\n" then
+				stop = j - 1
+			end
+			if stop > n then
+				stop = n
+			end
+			colored(SYN.string, src:sub(i, stop))
+			i = stop + 1
+		elseif c == "[" and src:match("^%[=*%[", i) then
+			local level = src:match("^%[(=*)%[", i)
+			local _, e = src:find("]" .. level .. "]", i, true)
+			local stop = e or n
+			colored(SYN.string, src:sub(i, stop))
+			i = stop + 1
+		elseif c:match("[%a_]") then
+			local word = src:match("^[%w_]+", i)
+			local color
+			if KEYWORDS[word] then
+				color = SYN.keyword
+			elseif BUILTINS[word] then
+				color = SYN.builtin
+			elseif src:match("^%s*%(", i + #word) then
+				color = SYN.func
+			end
+			if color then
+				colored(color, word)
+			else
+				table.insert(buf, word)
+			end
+			i += #word
+		elseif c:match("%d") then
+			local num = src:match("^0[xX]%x+", i) or src:match("^%d+%.?%d*", i)
+			colored(SYN.number, num)
+			i += #num
+		else
+			table.insert(buf, c)
+			i += 1
+		end
+	end
+
+	flush()
+	return table.concat(out)
+end
+
+local gui = new("ScreenGui", {
+	Name = "TBOUI",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+
+	DisplayOrder = 1000000,
+	Parent = uiParent,
+})
+pcall(function()
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+end)
+
+for _ = 1, 3 do
+	if gui.Parent then
+		break
+	end
+	pcall(function()
+		gui.Parent = uiParent
+	end)
+end
+if not gui.Parent then
+	pcall(function()
+		gui:Destroy()
+	end)
+
+	error("CoreGui refused the panel (the parent write did not take)")
+end
+
+pcall(function()
+	local e = getfenv(1)
+	if type(e) ~= "table" then
+		return
+	end
+	local modui = uiParent:FindFirstChild("RobloxModUi")
+	if modui ~= nil and modui.ClassName == "ScreenGui"
+		and modui.Name == "RobloxModUi" and modui.Parent == uiParent then
+		e.tbo_gethui = modui
+		pcall(function()
+			if type(tbo_note_ui_ctx) == "function" then
+				tbo_note_ui_ctx()
+			end
+		end)
+	end
+end)
+
+new("IntValue", { Name = "RBXVER", Value = UI_TAG, Parent = gui })
+
+new("IntValue", { Name = "RBXBUILT", Value = os.time(), Parent = gui })
+new("IntValue", { Name = "RBXWATCH", Value = __tbo_watch, Parent = gui })
+pcall(function()
+	local rbxdm = new("ObjectValue", { Name = "RBXDM", Value = __tbo_real_game, Parent = gui })
+	if rbxdm.Value ~= __tbo_real_game then
+		warn("[TBO] RBXDM did not take the DataModel - the rebuild gate falls back to the heartbeat only")
+	end
+end)
+local uiBeat = new("IntValue", {
+	Name = "RBXBEAT",
+	Value = os.time(),
+	Parent = gui,
+})
+
+local dock = new("Frame", {
+	Name = "Dock",
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, 0, 0, 0),
+	Size = UDim2.fromOffset(DESIGN_W, DESIGN_H),
+	BackgroundTransparency = 1,
+	Parent = gui,
+})
+local dockScale = new("UIScale", { Name = "Scale", Scale = 1, Parent = dock })
+
+local fitScale = 1
+local virtualW = DESIGN_W
+local virtualH = DESIGN_H
+local panelW = PANEL_W
+local panelH = PANEL_H
+local stageW = 816
+local stageH = 636
+local layoutHooks = {}
+local panelBasePos = UDim2.fromOffset(386, 14)
+local activeTab = nil
+local isOpen = false
+local uploadModalOpen = false
+local setTab, setVisible, newFile, saveScript, send, layoutAI, runScript
+
+local shell = new("Frame", {
+	Name = "Panel",
+	AnchorPoint = Vector2.new(0, 0),
+	Position = panelBasePos,
+	Size = UDim2.fromOffset(PANEL_W, PANEL_H),
+	BackgroundColor3 = T.surface,
+	ClipsDescendants = true,
+	Visible = false,
+	Parent = dock,
+})
+local panelCorner = corner(R.xl)
+panelCorner.Parent = shell
+local panelStroke = stroke(T.line, 1, 0)
+panelStroke.Parent = shell
+
+local workspaceFrame = new("Frame", {
+	Name = "Workspace",
+	Position = UDim2.fromOffset(1, 1),
+	Size = UDim2.new(0, 816, 0, 690),
+	BackgroundColor3 = T.surface,
+	BorderSizePixel = 0,
+	Parent = shell,
+})
+
+local topbar = new("Frame", {
+	Name = "TopBar",
+	Position = UDim2.fromOffset(0, 0),
+	Size = UDim2.new(0, 816, 0, TOPBAR_H),
+	BackgroundColor3 = T.topbar,
+	BorderSizePixel = 0,
+	Parent = workspaceFrame,
+})
+new("Frame", {
+	Size = UDim2.new(1, 0, 0, 1),
+	Position = UDim2.new(0, 0, 1, -1),
+	BackgroundColor3 = T.line,
+	BorderSizePixel = 0,
+	Parent = topbar,
+})
+local topbarRow = new("Frame", {
+	Size = UDim2.new(1, -40, 1, 0),
+	Position = UDim2.fromOffset(20, 0),
+	BackgroundTransparency = 1,
+	Parent = topbar,
+}, {
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 9),
+	}),
+})
+local topbarLogo = brandMark(topbarRow, 26, 6)
+topbarLogo.LayoutOrder = 1
+local topbarName = label({
+	Text = "TBO",
+	Size = UDim2.fromOffset(0, 18),
+	AutomaticSize = Enum.AutomaticSize.X,
+	Bold = true,
+	TextSize = 14,
+	LayoutOrder = 2,
+	Parent = topbarRow,
+})
+local topbarSep = label({
+	Text = "/",
+	Size = UDim2.fromOffset(0, 18),
+	AutomaticSize = Enum.AutomaticSize.X,
+	Color = T.faint,
+	TextSize = 12,
+	LayoutOrder = 3,
+	Parent = topbarRow,
+})
+local topbarPage = label({
+	Text = "",
+	Size = UDim2.fromOffset(0, 18),
+	AutomaticSize = Enum.AutomaticSize.X,
+	Color = T.muted,
+	TextSize = 12,
+	LayoutOrder = 4,
+	Parent = topbarRow,
+})
+local topbarClose = new("TextButton", {
+	Text = "×",
+	Size = UDim2.fromOffset(40, 40),
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -6, 0.5, 0),
+	BackgroundColor3 = T.surface2,
+	AutoButtonColor = false,
+	Font = UI_FONT_BOLD,
+	TextSize = 18,
+	TextColor3 = T.muted,
+	Visible = false,
+	ZIndex = 5,
+	Parent = topbar,
+}, {
+	corner(R.sm),
+	stroke(T.line, 1, 0),
+})
+topbarClose.MouseButton1Click:Connect(function()
+	releaseFocus()
+	if setVisible then
+		setVisible(false)
+	end
+end)
+
+local stage = new("Frame", {
+	Name = "Stage",
+	Position = UDim2.fromOffset(0, TOPBAR_H),
+	Size = UDim2.fromOffset(816, 636),
+	BackgroundColor3 = T.surface,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Parent = workspaceFrame,
+})
+
+local rail = new("Frame", {
+	Name = "Rail",
+	Position = UDim2.new(1, -(RAIL_W + 1), 0, 1),
+	Size = UDim2.fromOffset(RAIL_W, 690),
+	BackgroundColor3 = T.railBg,
+	BorderSizePixel = 0,
+	Parent = shell,
+})
+local railLine = new("Frame", {
+	Name = "RailLine",
+	Position = UDim2.fromOffset(0, 0),
+	Size = UDim2.new(0, 1, 1, 0),
+	BackgroundColor3 = T.line,
+	BorderSizePixel = 0,
+	Parent = rail,
+})
+local railBrand = brandMark(rail, 34, 8)
+local railBrandStroke = stroke(T.logoBorder, 1, 0)
+railBrandStroke.Parent = railBrand
+
+local railLayout = new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Vertical,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	VerticalAlignment = Enum.VerticalAlignment.Top,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 8),
+})
+
+local railNav = new("Frame", {
+	Position = UDim2.fromOffset(0, 60),
+	Size = UDim2.fromOffset(62, 280),
+	BackgroundTransparency = 1,
+	Parent = rail,
+}, {
+	railLayout,
+})
+local railFootLine = new("Frame", {
+	Name = "RailFootLine",
+	Size = UDim2.new(1, 0, 0, 1),
+	Position = UDim2.new(0, 0, 1, -61),
+	BackgroundColor3 = T.divider,
+	BorderSizePixel = 0,
+	Parent = rail,
+})
+
+local function applyScale()
+	local vp = readViewport()
+	isPortrait = vp.Y > vp.X * 1.05
+	isMobile = not (vp.X >= 1000 and vp.Y >= 600)
+	if isMobile then
+		fitScale = 1
+		virtualW = math.max(1, math.floor(vp.X + 0.5))
+		virtualH = math.max(1, math.floor(vp.Y + 0.5))
+		if isPortrait then
+			panelW = virtualW
+			panelH = virtualH
+		else
+			panelW = math.max(200, virtualW - MOBILE_MARGIN * 2)
+			panelH = math.max(160, virtualH - MOBILE_MARGIN * 2)
+		end
+	else
+		if isPortrait then
+			local s = math.min(vp.X / PORTRAIT_W, vp.Y / PORTRAIT_H)
+			fitScale = math.max(0.2, math.min(2, s))
+			virtualW = math.max(PORTRAIT_W, math.floor(vp.X / fitScale + 0.5))
+			virtualH = math.max(PORTRAIT_H, math.floor(vp.Y / fitScale + 0.5))
+			panelW = virtualW
+			panelH = virtualH
+		else
+			local s = vp.Y / DESIGN_H
+			fitScale = math.max(0.2, math.min(2.5, s))
+			virtualW = math.max(880, math.floor(vp.X / fitScale + 0.5))
+			virtualH = math.max(DESIGN_H, math.floor(vp.Y / fitScale + 0.5))
+			panelW = math.min(virtualW - PANEL_M * 2, math.max(PANEL_W, math.min(1280, math.floor(virtualW * 0.6875))))
+			panelH = math.min(PANEL_H, virtualH - PANEL_M * 2)
+		end
+	end
+	dock.Size = UDim2.fromOffset(virtualW, virtualH)
+	dockScale.Scale = fitScale
+
+	local innerPad = 1
+	local topbarH = TOPBAR_H
+	if isMobile then
+		topbarH = MOBILE_TOP
+		topbarClose.Visible = true
+		topbarClose.Size = UDim2.fromOffset(40, 40)
+		topbarLogo.Size = UDim2.fromOffset(20, 20)
+		topbarRow.Position = UDim2.fromOffset(12, 0)
+		topbarRow.Size = UDim2.new(1, -58, 1, 0)
+		local list = topbarRow:FindFirstChildOfClass("UIListLayout")
+		if list then
+			list.Padding = UDim.new(0, 6)
+		end
+		if isPortrait then
+			panelCorner.CornerRadius = UDim.new(0, 0)
+			shell.AnchorPoint = Vector2.new(0, 0)
+			shell.Position = UDim2.fromOffset(0, 0)
+			shell.Size = UDim2.fromOffset(virtualW, virtualH)
+			panelBasePos = shell.Position
+			local wsW = virtualW - innerPad * 2
+			local wsH = virtualH - innerPad * 2 - MOBILE_NAV_H
+			workspaceFrame.Position = UDim2.fromOffset(innerPad, innerPad)
+			workspaceFrame.Size = UDim2.fromOffset(wsW, wsH)
+			topbar.Position = UDim2.fromOffset(0, 0)
+			topbar.Size = UDim2.fromOffset(wsW, topbarH)
+			stage.Position = UDim2.fromOffset(0, topbarH)
+			stage.Size = UDim2.fromOffset(wsW, wsH - topbarH)
+			rail.AnchorPoint = Vector2.new(0, 0)
+			rail.Position = UDim2.fromOffset(innerPad, virtualH - innerPad - MOBILE_NAV_H)
+			rail.Size = UDim2.fromOffset(wsW, MOBILE_NAV_H)
+			railLine.Size = UDim2.new(1, 0, 0, 1)
+			railLine.Position = UDim2.fromOffset(0, 0)
+			railLine.BackgroundColor3 = T.divider
+			railBrand.Size = UDim2.fromOffset(28, 28)
+			railBrand.AnchorPoint = Vector2.new(0, 0.5)
+			railBrand.Position = UDim2.fromOffset(10, MOBILE_NAV_H / 2)
+			local navX = 44
+			local footW = 54
+			local navW = wsW - navX - footW
+			local itemW = 42
+			if navW < (itemW * 6 + 14) then
+				itemW = math.max(34, math.floor((navW - 14) / 6))
+			end
+			railLayout.FillDirection = Enum.FillDirection.Horizontal
+			railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			railLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+			local gap = math.max(2, math.floor((navW - (itemW * 6)) / 7))
+			railLayout.Padding = UDim.new(0, gap)
+			railNav.Position = UDim2.fromOffset(navX, 0)
+			railNav.Size = UDim2.fromOffset(navW, MOBILE_NAV_H)
+			railFootLine.Position = UDim2.new(1, -footW, 0, 0)
+			railFootLine.Size = UDim2.new(0, 1, 1, 0)
+		else
+			panelCorner.CornerRadius = UDim.new(0, MOBILE_PANEL_R)
+			shell.AnchorPoint = Vector2.new(0, 0)
+			shell.Position = UDim2.fromOffset(MOBILE_MARGIN, MOBILE_MARGIN)
+			shell.Size = UDim2.fromOffset(panelW, panelH)
+			panelBasePos = shell.Position
+			local wsW = panelW - innerPad * 2 - MOBILE_RAIL_W
+			local wsH = panelH - innerPad * 2
+			workspaceFrame.Position = UDim2.fromOffset(innerPad, innerPad)
+			workspaceFrame.Size = UDim2.fromOffset(wsW, wsH)
+			topbar.Position = UDim2.fromOffset(0, 0)
+			topbar.Size = UDim2.fromOffset(wsW, topbarH)
+			stage.Position = UDim2.fromOffset(0, topbarH)
+			stage.Size = UDim2.fromOffset(wsW, wsH - topbarH)
+			rail.AnchorPoint = Vector2.new(0, 0)
+			rail.Position = UDim2.fromOffset(panelW - MOBILE_RAIL_W - innerPad, innerPad)
+			rail.Size = UDim2.fromOffset(MOBILE_RAIL_W, wsH)
+			railLine.Size = UDim2.new(0, 1, 1, 0)
+			railLine.Position = UDim2.fromOffset(0, 0)
+			railLine.BackgroundColor3 = T.line
+			railBrand.Size = UDim2.fromOffset(28, 28)
+			railBrand.AnchorPoint = Vector2.new(0.5, 0)
+			railBrand.Position = UDim2.new(0.5, 0, 0, 6)
+			railLayout.FillDirection = Enum.FillDirection.Vertical
+			railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			railLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+			railLayout.Padding = UDim.new(0, 2)
+			railNav.Position = UDim2.fromOffset(0, 40)
+			railNav.Size = UDim2.fromOffset(MOBILE_RAIL_W, 274)
+			railFootLine.Position = UDim2.new(0, 0, 1, -56)
+			railFootLine.Size = UDim2.new(1, 0, 0, 1)
+		end
+	else
+		topbarClose.Visible = false
+		topbarLogo.Size = UDim2.fromOffset(26, 26)
+		local list = topbarRow:FindFirstChildOfClass("UIListLayout")
+		if list then
+			list.Padding = UDim.new(0, 9)
+		end
+		if isPortrait then
+			panelCorner.CornerRadius = UDim.new(0, 0)
+			shell.AnchorPoint = Vector2.new(0, 0)
+			shell.Position = UDim2.fromOffset(0, 0)
+			shell.Size = UDim2.fromOffset(virtualW, virtualH)
+			panelBasePos = shell.Position
+			local wsW = virtualW - innerPad * 2
+			local wsH = virtualH - innerPad * 2 - NAV_H
+			workspaceFrame.Position = UDim2.fromOffset(innerPad, innerPad)
+			workspaceFrame.Size = UDim2.fromOffset(wsW, wsH)
+			topbar.Position = UDim2.fromOffset(0, 0)
+			topbar.Size = UDim2.fromOffset(wsW, TOPBAR_H)
+			topbarRow.Position = UDim2.fromOffset(14, 0)
+			topbarRow.Size = UDim2.new(1, -28, 1, 0)
+			stage.Position = UDim2.fromOffset(0, TOPBAR_H)
+			stage.Size = UDim2.fromOffset(wsW, wsH - TOPBAR_H)
+			rail.AnchorPoint = Vector2.new(0, 0)
+			rail.Position = UDim2.fromOffset(innerPad, virtualH - innerPad - NAV_H)
+			rail.Size = UDim2.fromOffset(wsW, NAV_H)
+			railLine.Size = UDim2.new(1, 0, 0, 1)
+			railLine.Position = UDim2.fromOffset(0, 0)
+			railLine.BackgroundColor3 = T.divider
+			railBrand.Size = UDim2.fromOffset(32, 32)
+			railBrand.AnchorPoint = Vector2.new(0, 0.5)
+			railBrand.Position = UDim2.fromOffset(14, NAV_H / 2)
+			local navX = 54
+			local footW = 60
+			local navW = wsW - navX - footW
+			local itemW = 48
+			railLayout.FillDirection = Enum.FillDirection.Horizontal
+			railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			railLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+			local gap = math.max(3, math.floor((navW - (itemW * 6)) / 7))
+			railLayout.Padding = UDim.new(0, gap)
+			railNav.Position = UDim2.fromOffset(navX, 0)
+			railNav.Size = UDim2.fromOffset(navW, NAV_H)
+			railFootLine.Position = UDim2.new(1, -footW, 0, 0)
+			railFootLine.Size = UDim2.new(0, 1, 1, 0)
+		else
+			panelCorner.CornerRadius = UDim.new(0, R.xl)
+			shell.AnchorPoint = Vector2.new(0, 0)
+			shell.Position = UDim2.fromOffset(virtualW - panelW - PANEL_M, PANEL_M)
+			shell.Size = UDim2.fromOffset(panelW, panelH)
+			panelBasePos = shell.Position
+			local wsW = panelW - innerPad * 2 - RAIL_W
+			local wsH = panelH - innerPad * 2
+			workspaceFrame.Position = UDim2.fromOffset(innerPad, innerPad)
+			workspaceFrame.Size = UDim2.fromOffset(wsW, wsH)
+			topbar.Position = UDim2.fromOffset(0, 0)
+			topbar.Size = UDim2.fromOffset(wsW, TOPBAR_H)
+			topbarRow.Position = UDim2.fromOffset(20, 0)
+			topbarRow.Size = UDim2.new(1, -40, 1, 0)
+			stage.Position = UDim2.fromOffset(0, TOPBAR_H)
+			stage.Size = UDim2.fromOffset(wsW, wsH - TOPBAR_H)
+			rail.AnchorPoint = Vector2.new(0, 0)
+			rail.Position = UDim2.fromOffset(panelW - RAIL_W - innerPad, innerPad)
+			rail.Size = UDim2.fromOffset(RAIL_W, wsH)
+			railLine.Size = UDim2.new(0, 1, 1, 0)
+			railLine.Position = UDim2.fromOffset(0, 0)
+			railLine.BackgroundColor3 = T.line
+			railBrand.Size = UDim2.fromOffset(34, 34)
+			railBrand.AnchorPoint = Vector2.new(0.5, 0)
+			railBrand.Position = UDim2.new(0.5, 0, 0, 12)
+			railLayout.FillDirection = Enum.FillDirection.Vertical
+			railLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			railLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+			railLayout.Padding = UDim.new(0, 8)
+			railNav.Position = UDim2.fromOffset(0, 60)
+			railNav.Size = UDim2.fromOffset(RAIL_W, 280)
+			railFootLine.Position = UDim2.new(0, 0, 1, -61)
+			railFootLine.Size = UDim2.new(1, 0, 0, 1)
+		end
+	end
+	applyTextSizes()
+	if isMobile then
+		topbarName.TextSize = 15.2
+		topbarSep.TextSize = 15.2
+		topbarPage.TextSize = 18.2
+		topbarName.Size = UDim2.fromOffset(0, 24)
+		topbarSep.Size = UDim2.fromOffset(0, 24)
+		topbarPage.Size = UDim2.fromOffset(0, 24)
+	else
+		topbarName.Size = UDim2.fromOffset(0, 18)
+		topbarSep.Size = UDim2.fromOffset(0, 18)
+		topbarPage.Size = UDim2.fromOffset(0, 18)
+	end
+	stageW = stage.Size.X.Offset
+	stageH = stage.Size.Y.Offset
+	local pad
+	if isMobile then
+		pad = MOBILE_PAD
+	else
+		pad = isPortrait and STAGE_PAD_P or STAGE_PAD
+	end
+	for _, fn in ipairs(layoutHooks) do
+		fn(virtualW, virtualH, stageW, stageH, isPortrait, pad,
+			stageW - pad * 2, stageH - pad * 2)
+	end
+end
+
+local PAGE_NAMES = { "Scripts", "Executor", "Cloud", "AI", "Settings", "Console" }
+local pages = {}
+local pageRoots = {}
+for _, name in ipairs(PAGE_NAMES) do
+	pages[name] = new("Frame", {
+		Name = name,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = stage,
+	})
+	local pg = pages[name]
+	local root = new("Frame", {
+		Name = name .. "Body",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Parent = pg,
+	})
+	pageRoots[name] = root
+	table.insert(layoutHooks, function(_, _, _, _, _, pad)
+		root.Position = UDim2.fromOffset(pad, pad)
+		root.Size = UDim2.new(1, -(pad * 2), 1, -(pad * 2))
+	end)
+end
+
+local log, box, colorLabel, resizeEditor, refreshModelUI, setMode, closeUploadModal
+
+local currentToast
+local function toast(message, color)
+	if not state.toasts then
+		return
+	end
+	if currentToast then
+		currentToast:Destroy()
+	end
+
+	local dotColor = color or T.accent
+	local f = new("Frame", {
+		Size = UDim2.fromOffset(320, 42),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -58),
+		BackgroundColor3 = T.card,
+		ZIndex = 50,
+		Parent = dock,
+	}, {
+		corner(R.md),
+		stroke(T.lineStrong, 1, 0),
+	})
+
+	local border = f:FindFirstChildOfClass("UIStroke")
+	local bar = new("Frame", {
+		Size = UDim2.fromOffset(3, 18),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		BackgroundColor3 = dotColor,
+		ZIndex = 51,
+		Parent = f,
+	}, { corner(2) })
+
+	local dot = new("Frame", {
+		Size = UDim2.fromOffset(7, 7),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 25, 0.5, 0),
+		BackgroundColor3 = dotColor,
+		ZIndex = 51,
+		Parent = f,
+	}, { corner(4) })
+
+	if not color and border then
+		onAccent(bar, function()
+			bar.BackgroundColor3 = T.accent
+			dot.BackgroundColor3 = T.accent
+			border.Color = T.accent
+		end)
+	end
+
+	local t = label({
+		Text = message,
+		Size = UDim2.new(1, -54, 1, 0),
+		Position = UDim2.fromOffset(42, 0),
+		Truncate = true,
+		TextSize = FS.caption,
+		Parent = f,
+	})
+	t.ZIndex = 51
+
+	currentToast = f
+	tween(f, 0.26, { Position = UDim2.new(0.5, 0, 0, 16) }, Enum.EasingStyle.Quad)
+
+	task.delay(2.5, function()
+		if f.Parent then
+			tween(f, 0.22, { Position = UDim2.new(0.5, 0, 0, -58) })
+			task.wait(0.28)
+			f:Destroy()
+		end
+	end)
+end
+
+local function pageHeader(parent, title, subtitle, badgeText)
+	local hdr = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 44),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	label({
+		Text = title,
+		Size = UDim2.new(1, -110, 0, 26),
+		Position = UDim2.fromOffset(0, 0),
+		Bold = true,
+		TextSize = FS.display,
+		Parent = hdr,
+	})
+	if subtitle then
+		label({
+			Text = subtitle,
+			Size = UDim2.new(1, -110, 0, 18),
+			Position = UDim2.fromOffset(0, 27),
+			Color = T.muted,
+			TextSize = FS.body,
+			Truncate = true,
+			Parent = hdr,
+		})
+	end
+	if badgeText then
+		local badge = new("Frame", {
+			Size = UDim2.fromOffset(0, 24),
+			AutomaticSize = Enum.AutomaticSize.X,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 3),
+			BackgroundColor3 = T.card,
+			Parent = hdr,
+		}, {
+			corner(R.xs),
+			new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }),
+		})
+		local st = stroke(Color3.fromRGB(39, 49, 66), 1, 0)
+		st.Parent = badge
+		label({
+			Text = badgeText,
+			Size = UDim2.fromOffset(0, 24),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Bold = true,
+			TextSize = FS.micro,
+			Color = Color3.fromRGB(147, 168, 201),
+			Parent = badge,
+		})
+	end
+	return hdr
+end
+
+section("Console", function()
+	local MAX_LOGS = 300
+	local consoles = {}
+	local panelList = {}
+	local panelInfo = {}
+	local consoleRoot = pageRoots.Console
+	pageHeader(consoleRoot, "Console", "Live output from the engine and the TBO runtime", "LIVE")
+
+	local consoleBody = new("Frame", {
+		Size = UDim2.new(1, 0, 1, -59),
+		Position = UDim2.fromOffset(0, 59),
+		BackgroundTransparency = 1,
+		Parent = consoleRoot,
+	})
+
+	local function makeConsolePanel(which, title, subtitle, xScale, xOffset)
+		local pnl = panel({
+			Size = UDim2.new(0.5, -6, 1, 0),
+			Position = UDim2.new(xScale, xOffset, 0, 0),
+			Color = T.card,
+			Radius = R.lg,
+			Parent = consoleBody,
+		})
+		table.insert(panelList, pnl)
+
+		local accentColor = which == "roblox" and T.info or T.accent
+		local dot = new("Frame", {
+			Size = UDim2.fromOffset(7, 7),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(14, 21),
+			BackgroundColor3 = accentColor,
+			Parent = pnl,
+		}, { corner(4) })
+		if which == "tbo" then
+			onAccent(dot, function()
+				dot.BackgroundColor3 = T.accent
+			end)
+		end
+
+		local titleLbl = label({
+			Text = title,
+			Size = UDim2.new(1, -40, 0, 20),
+			Position = UDim2.fromOffset(29, 12),
+			Bold = true,
+			TextSize = 14,
+			Parent = pnl,
+		})
+		local subtitleLbl = label({
+			Text = subtitle,
+			Size = UDim2.new(1, -28, 0, 16),
+			Position = UDim2.fromOffset(14, 32),
+			Color = T.muted,
+			TextSize = FS.micro,
+			Truncate = true,
+			Parent = pnl,
+		})
+
+		local searchBox = new("TextBox", {
+			Size = UDim2.new(1, -24, 0, 32),
+			Position = UDim2.fromOffset(12, 58),
+			BackgroundColor3 = T.input,
+			Font = UI_FONT,
+			TextSize = FS.caption,
+			TextColor3 = T.text,
+			Text = "",
+			PlaceholderText = "Search logs...",
+			PlaceholderColor3 = T.muted,
+			ClearTextOnFocus = false,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ClipsDescendants = true,
+			Parent = pnl,
+		}, {
+			corner(R.sm),
+			stroke(Color3.fromRGB(35, 43, 57), 1, 0),
+			new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+		})
+
+		local well = new("Frame", {
+			Size = UDim2.new(1, -24, 1, -(99 + 54)),
+			Position = UDim2.fromOffset(12, 100),
+			BackgroundColor3 = T.well,
+			ClipsDescendants = true,
+			Parent = pnl,
+		}, {
+			corner(R.sm),
+			stroke(T.divider, 1, 0),
+		})
+
+		local list = new("ScrollingFrame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 6,
+			ScrollBarImageColor3 = T.lineStrong,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			Parent = well,
+		}, {
+			new("UIPadding", {
+				PaddingTop = UDim.new(0, 6),
+				PaddingBottom = UDim.new(0, 6),
+				PaddingLeft = UDim.new(0, 10),
+				PaddingRight = UDim.new(0, 8),
+			}),
+			new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+
+		local clear = button({
+			Text = "Clear",
+			Style = "gray",
+			Size = UDim2.fromOffset(88, 44),
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 12, 1, -8),
+			Radius = R.sm,
+			TextSize = FS.micro,
+			Parent = pnl,
+		})
+
+		local countLabel = label({
+			Text = "0 lines",
+			Size = UDim2.new(1, -118, 0, 20),
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 108, 1, -20),
+			Color = T.muted,
+			TextSize = FS.micro,
+			AlignX = Enum.TextXAlignment.Right,
+			Parent = pnl,
+		})
+
+		table.insert(panelInfo, {
+			which = which,
+			pnl = pnl,
+			dot = dot,
+			title = titleLbl,
+			subtitle = subtitleLbl,
+			search = searchBox,
+			well = well,
+			clear = clear,
+			count = countLabel,
+		})
+		local c = { list = list, entries = {}, order = 0, query = "", countLabel = countLabel }
+		consoles[which] = c
+
+		local function updateCount()
+			countLabel.Text = string.format("%d line%s", #c.entries, #c.entries == 1 and "" or "s")
+		end
+
+		searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+			c.query = trim(searchBox.Text):lower()
+			for _, e in ipairs(c.entries) do
+				e.row.Visible = c.query == "" or e.text:find(c.query, 1, true) ~= nil
+			end
+		end)
+
+		clear.MouseButton1Click:Connect(function()
+			for _, e in ipairs(c.entries) do
+				e.row:Destroy()
+			end
+			table.clear(c.entries)
+			updateCount()
+		end)
+	end
+
+	makeConsolePanel("roblox", "Roblox Console", "Output from the Roblox engine", 0, 0)
+	makeConsolePanel("tbo", "TBO Console", "Output from the TBO runtime", 0.5, 6)
+
+	local mobileConsoleTab = "tbo"
+	local consoleSeg = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 44),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = T.well,
+		Visible = false,
+		Parent = consoleBody,
+	}, {
+		corner(R.sm),
+		stroke(T.line, 1, 0),
+	})
+	local consoleSegBtns = {}
+	local function paintConsoleSeg()
+		for which, b in pairs(consoleSegBtns) do
+			local active = which == mobileConsoleTab
+			b.BackgroundColor3 = active and T.accent or T.well
+			b.BackgroundTransparency = active and 0 or 1
+			b.TextColor3 = active and WHITE or T.muted
+		end
+		for _, info in ipairs(panelInfo) do
+			if isMobile then
+				info.pnl.Visible = info.which == mobileConsoleTab
+			else
+				info.pnl.Visible = true
+			end
+		end
+	end
+	for _, info in ipairs(panelInfo) do
+		local which = info.which
+		local b = new("TextButton", {
+			Text = which == "roblox" and "Roblox" or "TBO",
+			Size = UDim2.new(0.5, -4, 0, 40),
+			Position = UDim2.new(which == "roblox" and 0 or 0.5, which == "roblox" and 4 or 0, 0, 2),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Font = UI_FONT_BOLD,
+			TextSize = FS.caption,
+			TextColor3 = T.muted,
+			Parent = consoleSeg,
+		}, { corner(R.sm) })
+		b.MouseButton1Click:Connect(function()
+			mobileConsoleTab = which
+			paintConsoleSeg()
+		end)
+		consoleSegBtns[which] = b
+	end
+
+	table.insert(layoutHooks, function(_, _, _, _, portrait)
+		if #panelList < 2 then
+			return
+		end
+		if isMobile then
+			consoleBody.Position = UDim2.fromOffset(0, 50)
+			consoleBody.Size = UDim2.new(1, 0, 1, -50)
+			consoleSeg.Visible = true
+			for _, info in ipairs(panelInfo) do
+				info.pnl.Size = UDim2.new(1, 0, 1, -50)
+				info.pnl.Position = UDim2.fromOffset(0, 50)
+				info.dot.Position = UDim2.fromOffset(14, 16)
+				info.title.Position = UDim2.fromOffset(29, 5)
+				info.title.Size = UDim2.new(1, -40, 0, 22)
+				info.subtitle.Visible = false
+				info.search.Position = UDim2.fromOffset(12, 30)
+				info.search.Size = UDim2.new(1, -24, 0, 44)
+				info.well.Position = UDim2.fromOffset(12, 82)
+				info.well.Size = UDim2.new(1, -24, 1, -(82 + 52))
+				info.clear.Position = UDim2.new(0, 12, 1, -4)
+				info.clear.Size = UDim2.fromOffset(88, 44)
+				info.count.Position = UDim2.new(0, 108, 1, -16)
+				info.count.Size = UDim2.new(1, -118, 0, 20)
+			end
+			paintConsoleSeg()
+		else
+			consoleBody.Position = UDim2.fromOffset(0, 59)
+			consoleBody.Size = UDim2.new(1, 0, 1, -59)
+			consoleSeg.Visible = false
+			for _, info in ipairs(panelInfo) do
+				info.pnl.Visible = true
+				info.dot.Position = UDim2.fromOffset(14, 21)
+				info.title.Position = UDim2.fromOffset(29, 12)
+				info.title.Size = UDim2.new(1, -40, 0, 20)
+				info.subtitle.Visible = true
+				info.search.Position = UDim2.fromOffset(12, 58)
+				info.search.Size = UDim2.new(1, -24, 0, 32)
+				info.well.Position = UDim2.fromOffset(12, 100)
+				info.well.Size = UDim2.new(1, -24, 1, -(99 + 54))
+				info.clear.Position = UDim2.new(0, 12, 1, -10)
+				info.clear.Size = UDim2.fromOffset(76, 32)
+				info.count.Position = UDim2.new(0, 96, 1, -16)
+				info.count.Size = UDim2.new(1, -110, 0, 18)
+			end
+			if portrait then
+				panelList[1].Size = UDim2.new(1, 0, 0.5, -6)
+				panelList[1].Position = UDim2.fromOffset(0, 0)
+				panelList[2].Size = UDim2.new(1, 0, 0.5, -6)
+				panelList[2].Position = UDim2.new(0, 0, 0.5, 6)
+			else
+				panelList[1].Size = UDim2.new(0.5, -6, 1, 0)
+				panelList[1].Position = UDim2.fromOffset(0, 0)
+				panelList[2].Size = UDim2.new(0.5, -6, 1, 0)
+				panelList[2].Position = UDim2.new(0.5, 6, 0, 0)
+			end
+		end
+	end)
+
+	local function addLogRow(which, richText, plain)
+		local c = consoles[which]
+		c.order += 1
+
+		local row = new("TextLabel", {
+			LayoutOrder = c.order,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			RichText = true,
+			TextWrapped = true,
+			Font = CODE_FONT,
+			TextSize = 10,
+			LineHeight = 1.35,
+			TextColor3 = T.text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Text = richText,
+			Parent = c.list,
+		})
+
+		local lower = plain:lower()
+		table.insert(c.entries, { row = row, text = lower })
+		row.Visible = c.query == "" or lower:find(c.query, 1, true) ~= nil
+
+		if #c.entries > MAX_LOGS then
+			table.remove(c.entries, 1).row:Destroy()
+		end
+
+		if c.countLabel then
+			c.countLabel.Text = string.format("%d line%s", #c.entries, #c.entries == 1 and "" or "s")
+		end
+
+		task.delay(0.03, function()
+			c.list.CanvasPosition = Vector2.new(0, 1e5)
+		end)
+	end
+
+	local LEVELS = {
+		info = { "INFO", T.info },
+		ok = { "OK", T.ok },
+		warn = { "WARN", T.warn },
+		err = { "ERROR", T.err },
+		out = { "OUT", T.muted },
+	}
+
+	function log(level, message)
+		local info = LEVELS[level]
+		local rich = string.format(
+			'<font color="%s">%s</font>  <font color="%s">%-5s</font>  %s',
+			hex(T.muted),
+			os.date("%H:%M:%S"),
+			hex(info[2]),
+			info[1],
+			escape(message)
+		)
+		addLogRow("tbo", rich, info[1] .. " " .. message)
+	end
+
+	local function robloxColor(mt)
+		if mt == Enum.MessageType.MessageWarning then
+			return T.warn
+		elseif mt == Enum.MessageType.MessageError then
+			return T.err
+		elseif mt == Enum.MessageType.MessageInfo then
+			return T.info
+		end
+		return T.text
+	end
+
+	local function addRobloxLog(message, messageType, timestamp)
+		local ok, ts = pcall(os.date, "%H:%M:%S", timestamp or os.time())
+		if not ok then
+			ts = os.date("%H:%M:%S")
+		end
+		local rich = string.format(
+			'<font color="%s">[%s]</font> <font color="%s">%s</font>',
+			hex(T.muted),
+			ts,
+			hex(robloxColor(messageType)),
+			escape(message)
+		)
+		addLogRow("roblox", rich, message)
+	end
+
+	do
+		local ok, history = pcall(function()
+			return LogService:GetLogHistory()
+		end)
+		if ok and history then
+			for i = math.max(1, #history - 99), #history do
+				local e = history[i]
+				addRobloxLog(e.message, e.messageType, e.timestamp)
+			end
+		end
+		LogService.MessageOut:Connect(function(message, messageType)
+			addRobloxLog(message, messageType, os.time())
+		end)
+	end
+
+	log("info", "TBO ready")
+end)
+
+local running = false
+
+runScript = function(source, name, onState)
+	if running then
+		toast("Another script is still running", T.warn)
+		return
+	end
+	if source:match("^%s*$") then
+		toast("Nothing to execute", T.warn)
+		log("warn", "Execute pressed with nothing to run")
+		return
+	end
+
+	local lines = countLines(source)
+
+	local shim = resolveExecShim()
+	if type(shim) ~= "function" then
+		toast("Executor not attached - nothing was run", T.err)
+		log(
+			"err",
+			string.format(
+				"%s was NOT run: the executor shim is missing in this VM (tbo_exec is %s)",
+				name,
+				type(shim)
+			)
+		)
+		return
+	end
+
+	running = true
+	if onState then
+		onState(true)
+	end
+	log("info", string.format("Executing %s (%d line%s)...", name, lines, lines == 1 and "" or "s"))
+	__tbo_set_action("EXECUTE SCRIPT")
+	local okE, errE = pcall(shim, source)
+	running = false
+	if onState then
+		onState(false)
+	end
+	if okE then
+		toast("Running " .. name, T.ok)
+		log("ok", name .. " handed to the executor")
+	else
+		toast("Execute failed", T.err)
+		log("err", tostring(errE))
+	end
+end
+
+local BUILTIN_SCRIPTS = {
+	{
+		name = "Frame Counter",
+		desc = "Prints your live frame rate once per second.",
+		code = [[local RunService = game:GetService("RunService")
+
+local frames, last = 0, os.clock()
+
+RunService.RenderStepped:Connect(function()
+	frames += 1
+	if os.clock() - last >= 1 then
+		print("FPS: " .. frames)
+		frames, last = 0, os.clock()
+	end
+end)]],
+	},
+	{
+		name = "Part Spinner",
+		desc = "Spawns a floating anchor part that spins.",
+		code = [[local part = Instance.new("Part")
+part.Anchored = true
+part.Size = Vector3.new(4, 1, 4)
+part.Position = Vector3.new(0, 10, 0)
+part.Parent = workspace
+
+while task.wait() do
+	part.CFrame *= CFrame.Angles(0, math.rad(2), 0)
+end]],
+	},
+	{
+		name = "Player List",
+		desc = "Lists every player currently in the server.",
+		code = [[local Players = game:GetService("Players")
+
+for i, plr in ipairs(Players:GetPlayers()) do
+	print(i, plr.Name)
+end]],
+	},
+	{
+		name = "Hello World",
+		desc = "A tiny hello that also prints a warning.",
+		code = [[print("Hello from TBO!")
+warn("This is a warning")]],
+	},
+}
+
+local FEATURED = {
+	name = "Server Info",
+	desc = "Prints the player count and PlaceId to the console.",
+	code = [[print("Server info")
+print("Players: " .. #game:GetService("Players"):GetPlayers())
+print("PlaceId: " .. game.PlaceId)]],
+}
+
+local SAMPLE = [[-- TBO sample script
+local part = Instance.new("Part")
+part.Anchored = true
+part.Size = Vector3.new(4, 1, 4)
+part.Parent = workspace
+
+print("Hello from TBO")
+print("Done")]]
+
+local files = { { name = "script1.lua", text = SAMPLE } }
+local activeFile = 1
+local fileCounter = 1
+local MAX_FILES = 8
+
+section("Executor", function()
+	local executorRoot = pageRoots.Executor
+	local execRoot = new("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Parent = executorRoot,
+	})
+
+	local leftCol = new("Frame", {
+		Size = UDim2.new(0, LEFT_W, 1, 0),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Parent = execRoot,
+	})
+
+	local networkCard = panel({
+		Size = UDim2.new(1, 0, 0, 120),
+		Color = T.card,
+		Radius = R.lg,
+		Parent = leftCol,
+	})
+	local netTitle = label({
+		Text = "Live Network",
+		Size = UDim2.new(1, -40, 0, 18),
+		Position = UDim2.fromOffset(12, 11),
+		Bold = true,
+		TextSize = 14,
+		Parent = networkCard,
+	})
+	local liveDot = new("Frame", {
+		Size = UDim2.fromOffset(8, 8),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0, 20),
+		BackgroundColor3 = T.accent,
+		Parent = networkCard,
+	}, { corner(4) })
+	onAccent(liveDot, function()
+		liveDot.BackgroundColor3 = T.accent
+	end)
+	local netStatus = label({
+		Text = "Client status",
+		Size = UDim2.new(1, -28, 0, 14),
+		Position = UDim2.fromOffset(12, 32),
+		Color = T.muted,
+		TextSize = FS.micro,
+		Parent = networkCard,
+	})
+	local liveWell = new("Frame", {
+		Size = UDim2.new(1, -24, 0, 49),
+		Position = UDim2.fromOffset(12, 57),
+		BackgroundColor3 = T.railBg,
+		Parent = networkCard,
+	}, {
+		corner(R.sm),
+		stroke(T.divider, 1, 0),
+	})
+	local netActive = label({
+		Text = "Active",
+		Size = UDim2.new(1, -20, 0, 14),
+		Position = UDim2.fromOffset(10, 8),
+		Bold = true,
+		TextSize = 12,
+		Color = Color3.fromRGB(219, 230, 255),
+		Parent = liveWell,
+	})
+	local netBridge = label({
+		Text = "Client bridge ready",
+		Size = UDim2.new(1, -20, 0, 14),
+		Position = UDim2.fromOffset(10, 24),
+		Color = Color3.fromRGB(104, 116, 138),
+		TextSize = FS.micro,
+		Parent = liveWell,
+	})
+
+	local featuredCard = panel({
+		Size = UDim2.new(1, 0, 1, -132),
+		Position = UDim2.fromOffset(0, 132),
+		Color = T.card,
+		Radius = R.lg,
+		Parent = leftCol,
+	})
+	local featuredTag = solidPill(featuredCard, "FEATURED", T.accent, 1)
+	featuredTag.Position = UDim2.fromOffset(12, 10)
+	onAccent(featuredTag, function()
+		local lbl = featuredTag:FindFirstChildOfClass("TextLabel")
+		if lbl then
+			lbl.TextColor3 = T.accent
+		end
+		featuredTag.BackgroundColor3 = T.accent:Lerp(T.card, 0.9)
+	end)
+	local featuredTitle = label({
+		Text = FEATURED.name,
+		Size = UDim2.new(1, -24, 0, 20),
+		Position = UDim2.fromOffset(12, 33),
+		Bold = true,
+		TextSize = FS.title,
+		Truncate = true,
+		Parent = featuredCard,
+	})
+	local featuredDesc = label({
+		Text = FEATURED.desc,
+		Size = UDim2.new(1, -24, 0, 30),
+		Position = UDim2.fromOffset(12, 53),
+		Color = T.muted,
+		TextSize = FS.caption,
+		Wrapped = true,
+		LineHeight = 1.15,
+		AlignY = Enum.TextYAlignment.Top,
+		Parent = featuredCard,
+	})
+	local featuredBtn = button({
+		Text = "Run Featured",
+		Style = "primary",
+		Size = UDim2.new(1, -24, 0, 34),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -31),
+		Radius = R.sm,
+		TextSize = FS.caption,
+		Parent = featuredCard,
+	})
+	local featuredFoot = label({
+		Text = "Runs through the TBO executor.",
+		Size = UDim2.new(1, -24, 0, 18),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -6),
+		Color = T.faint,
+		TextSize = 10,
+		AlignX = Enum.TextXAlignment.Center,
+		Parent = featuredCard,
+	})
+	featuredBtn.MouseButton1Click:Connect(function()
+		task.spawn(runScript, FEATURED.code, FEATURED.name)
+	end)
+
+	local editorPanel = panel({
+		Size = UDim2.new(1, -(LEFT_W + 12), 1, 0),
+		Position = UDim2.fromOffset(LEFT_W + 12, 0),
+		Color = T.editor,
+		Radius = R.lg,
+		Clip = true,
+		Parent = execRoot,
+	})
+
+	local tabbar = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 44),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = T.input,
+		BorderSizePixel = 0,
+		Parent = editorPanel,
+	})
+	new("Frame", {
+		Size = UDim2.new(1, 0, 0, 1),
+		Position = UDim2.new(0, 0, 1, -1),
+		BackgroundColor3 = T.line,
+		BorderSizePixel = 0,
+		Parent = tabbar,
+	})
+
+	local tabStrip = new("ScrollingFrame", {
+		Size = UDim2.new(1, -56, 0, 29),
+		Position = UDim2.fromOffset(10, 7),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		Parent = tabbar,
+	}, {
+		new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 5),
+		}),
+	})
+
+	local menuBtn = new("TextButton", {
+		Text = "",
+		Size = UDim2.fromOffset(32, 32),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 6),
+		BackgroundColor3 = T.surface2,
+		AutoButtonColor = false,
+		Parent = tabbar,
+	}, {
+		corner(R.sm),
+		stroke(T.line, 1, 0),
+	})
+	for i = 0, 2 do
+		new("Frame", {
+			Size = UDim2.fromOffset(3.5, 3.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, (i - 1) * 6.5),
+			BackgroundColor3 = T.muted,
+			BorderSizePixel = 0,
+			Parent = menuBtn,
+		}, { corner(2) })
+	end
+
+	local BODY_TOP = 44
+	local ACTION_BAR_H = 57
+	local ACTION_H = 36
+
+	local editorBody = new("Frame", {
+		Size = UDim2.new(1, 0, 1, -(BODY_TOP + ACTION_BAR_H)),
+		Position = UDim2.fromOffset(0, BODY_TOP),
+		BackgroundColor3 = T.well,
+		ClipsDescendants = true,
+		Parent = editorPanel,
+	})
+
+	local GUTTER_W = 42
+
+	local gutter = new("Frame", {
+		Size = UDim2.new(0, GUTTER_W, 1, 0),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Parent = editorBody,
+	})
+	new("Frame", {
+		Size = UDim2.new(0, 1, 1, 0),
+		Position = UDim2.new(1, -1, 0, 0),
+		BackgroundColor3 = T.line,
+		BorderSizePixel = 0,
+		Parent = gutter,
+	})
+
+	local gutterLabel = new("TextLabel", {
+		Size = UDim2.new(1, -10, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(0, 13),
+		BackgroundTransparency = 1,
+		Font = CODE_FONT,
+		TextSize = 11,
+		TextColor3 = T.faint,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Text = "1",
+		Parent = gutter,
+	})
+
+	local scroll = new("ScrollingFrame", {
+		Size = UDim2.new(1, -GUTTER_W, 1, 0),
+		Position = UDim2.fromOffset(GUTTER_W, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = T.lineStrong,
+		ScrollingDirection = Enum.ScrollingDirection.XY,
+		CanvasSize = UDim2.new(),
+		Parent = editorBody,
+	})
+
+	box = new("TextBox", {
+		Name = "Source",
+		Text = SAMPLE,
+		ClearTextOnFocus = false,
+		MultiLine = true,
+		TextWrapped = false,
+		TextEditable = true,
+		Font = CODE_FONT,
+		TextSize = 11,
+		TextColor3 = T.text,
+		TextTransparency = state.highlight and 1 or 0,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(14, 13),
+		Size = UDim2.fromOffset(100, 100),
+		Parent = scroll,
+	})
+
+	colorLabel = new("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		RichText = true,
+		TextWrapped = false,
+		Font = CODE_FONT,
+		TextSize = 11,
+		TextColor3 = T.text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Visible = state.highlight,
+		ZIndex = 2,
+		Parent = box,
+	})
+
+	function resizeEditor()
+		local bounds = box.TextBounds
+		local w = math.max(bounds.X + 28, scroll.AbsoluteSize.X / fitScale - 28)
+		local h = math.max(bounds.Y + 26, scroll.AbsoluteSize.Y / fitScale - 26)
+		box.Size = UDim2.fromOffset(w, h)
+		scroll.CanvasSize = UDim2.fromOffset(w + 28, h + 26)
+	end
+
+	local lastLineCount = 0
+	local function refreshEditor()
+		local src = box.Text
+		files[activeFile].text = src
+
+		if src == "" then
+			colorLabel.Text = string.format('<font color="%s">-- paste or type a script here</font>', hex(T.muted))
+		else
+			colorLabel.Text = highlight(src)
+		end
+
+		local lines = countLines(src)
+		if lines ~= lastLineCount then
+			lastLineCount = lines
+			local nums = table.create(lines)
+			for i = 1, lines do
+				nums[i] = tostring(i)
+			end
+			gutterLabel.Text = table.concat(nums, "\n")
+		end
+	end
+
+	box:GetPropertyChangedSignal("Text"):Connect(refreshEditor)
+	box:GetPropertyChangedSignal("TextBounds"):Connect(resizeEditor)
+	scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeEditor)
+	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		gutterLabel.Position = UDim2.fromOffset(0, 13 - scroll.CanvasPosition.Y)
+	end)
+	task.defer(function()
+		refreshEditor()
+		resizeEditor()
+	end)
+
+	local actionBar = new("Frame", {
+		Size = UDim2.new(1, 0, 0, ACTION_BAR_H),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = T.input,
+		BorderSizePixel = 0,
+		Parent = editorPanel,
+	})
+	new("Frame", {
+		Size = UDim2.new(1, 0, 0, 1),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = T.divider,
+		BorderSizePixel = 0,
+		Parent = actionBar,
+	})
+	local actionRow = new("Frame", {
+		Size = UDim2.new(1, -24, 0, ACTION_H),
+		Position = UDim2.fromOffset(12, 11),
+		BackgroundTransparency = 1,
+		Parent = actionBar,
+	}, {
+		new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 7),
+		}),
+	})
+
+	local executeBtn = button({
+		Text = "Execute",
+		Style = "primary",
+		Size = UDim2.fromOffset(170, ACTION_H),
+		Radius = R.sm,
+		TextSize = FS.caption,
+		LayoutOrder = 1,
+		Parent = actionRow,
+	})
+	local clearBtn = button({
+		Text = "Clear",
+		Style = "gray",
+		Size = UDim2.fromOffset(100, ACTION_H),
+		Radius = R.sm,
+		TextSize = FS.caption,
+		LayoutOrder = 2,
+		Parent = actionRow,
+	})
+	local clipboardBtn = button({
+		Text = "Execute Clipboard",
+		Style = "outline",
+		Size = UDim2.fromOffset(220, ACTION_H),
+		Radius = R.sm,
+		TextSize = FS.caption,
+		LayoutOrder = 3,
+		Parent = actionRow,
+	})
+
+	local function resizeActionButtons(editorW)
+		local avail = math.max(140, editorW - 24 - 14)
+		local we = math.floor(avail * 1.25 / 3.6)
+		local wc = math.floor(avail * 0.75 / 3.6)
+		local wcl = avail - we - wc
+		executeBtn.Size = UDim2.fromOffset(we, ACTION_H)
+		clearBtn.Size = UDim2.fromOffset(wc, ACTION_H)
+		clipboardBtn.Size = UDim2.fromOffset(wcl, ACTION_H)
+		local ts
+		if isMobile then
+			ts = 13.5
+		else
+			ts = editorW < 320 and FS.micro or FS.caption
+		end
+		executeBtn.TextSize = ts
+		clearBtn.TextSize = ts
+		clipboardBtn.TextSize = ts
+	end
+
+	local rebuildTabs, switchFile, closeFile
+	local lastTabsMobile = nil
+	local function relayoutExecutor(_, _, _, _, portrait, _, rootW, rootH)
+		execRoot.Position = UDim2.fromOffset(0, 0)
+		execRoot.Size = UDim2.fromScale(1, 1)
+		if isMobile then
+			BODY_TOP = 46
+			ACTION_BAR_H = 52
+			ACTION_H = 44
+			tabbar.Size = UDim2.new(1, 0, 0, 46)
+			tabStrip.Position = UDim2.fromOffset(8, 3)
+			tabStrip.Size = UDim2.new(1, -58, 0, 40)
+			menuBtn.Size = UDim2.fromOffset(40, 40)
+			menuBtn.Position = UDim2.new(1, -8, 0, 3)
+			editorBody.Position = UDim2.fromOffset(0, 46)
+			editorBody.Size = UDim2.new(1, 0, 1, -(46 + 52))
+			actionBar.Size = UDim2.new(1, 0, 0, 52)
+			actionRow.Position = UDim2.fromOffset(12, 4)
+			actionRow.Size = UDim2.new(1, -24, 0, 44)
+			featuredBtn.Size = UDim2.new(1, -24, 0, 44)
+			featuredBtn.Position = UDim2.new(0, 12, 1, -28)
+			featuredFoot.Size = UDim2.new(1, -24, 0, 18)
+			featuredFoot.Position = UDim2.new(0, 12, 1, -6)
+			if portrait then
+				leftCol.Position = UDim2.fromOffset(0, 0)
+				leftCol.Size = UDim2.new(1, 0, 0, 176)
+				networkCard.Position = UDim2.fromOffset(0, 0)
+				networkCard.Size = UDim2.new(0.5, -5, 0, 176)
+				featuredCard.Position = UDim2.new(0.5, 5, 0, 0)
+				featuredCard.Size = UDim2.new(0.5, -5, 0, 176)
+				editorPanel.Position = UDim2.fromOffset(0, 184)
+				editorPanel.Size = UDim2.new(1, 0, 1, -184)
+				netTitle.Position = UDim2.fromOffset(12, 10)
+				netTitle.Size = UDim2.new(1, -40, 0, 20)
+				netStatus.Position = UDim2.fromOffset(12, 31)
+				netStatus.Size = UDim2.new(1, -28, 0, 18)
+				liveWell.Position = UDim2.fromOffset(12, 54)
+				liveWell.Size = UDim2.new(1, -24, 0, 106)
+				netActive.Position = UDim2.fromOffset(10, 10)
+				netActive.Size = UDim2.new(1, -20, 0, 18)
+				netBridge.Position = UDim2.fromOffset(10, 30)
+				netBridge.Size = UDim2.new(1, -20, 0, 18)
+				featuredDesc.Size = UDim2.new(1, -24, 0, 48)
+				resizeActionButtons(rootW)
+			else
+				local leftW = 196
+				leftCol.Position = UDim2.fromOffset(0, 0)
+				leftCol.Size = UDim2.new(0, leftW, 1, 0)
+				networkCard.Position = UDim2.fromOffset(0, 0)
+				networkCard.Size = UDim2.new(1, 0, 0, 96)
+				featuredCard.Position = UDim2.fromOffset(0, 104)
+				featuredCard.Size = UDim2.new(1, 0, 1, -104)
+				editorPanel.Position = UDim2.fromOffset(leftW + 8, 0)
+				editorPanel.Size = UDim2.new(1, -(leftW + 8), 1, 0)
+				netTitle.Position = UDim2.fromOffset(12, 8)
+				netTitle.Size = UDim2.new(1, -40, 0, 20)
+				netStatus.Position = UDim2.fromOffset(12, 26)
+				netStatus.Size = UDim2.new(1, -28, 0, 18)
+				liveWell.Position = UDim2.fromOffset(12, 46)
+				liveWell.Size = UDim2.new(1, -24, 0, 42)
+				netActive.Position = UDim2.fromOffset(10, 3)
+				netActive.Size = UDim2.new(1, -20, 0, 18)
+				netBridge.Position = UDim2.fromOffset(10, 20)
+				netBridge.Size = UDim2.new(1, -20, 0, 18)
+				featuredDesc.Size = UDim2.new(1, -24, 0, 48)
+				resizeActionButtons(rootW - (leftW + 8))
+			end
+		else
+			BODY_TOP = 44
+			ACTION_BAR_H = 57
+			ACTION_H = 36
+			tabbar.Size = UDim2.new(1, 0, 0, 44)
+			tabStrip.Position = UDim2.fromOffset(10, 7)
+			tabStrip.Size = UDim2.new(1, -56, 0, 29)
+			menuBtn.Size = UDim2.fromOffset(32, 32)
+			menuBtn.Position = UDim2.new(1, -10, 0, 6)
+			editorBody.Position = UDim2.fromOffset(0, BODY_TOP)
+			editorBody.Size = UDim2.new(1, 0, 1, -(BODY_TOP + ACTION_BAR_H))
+			actionBar.Size = UDim2.new(1, 0, 0, ACTION_BAR_H)
+			actionRow.Position = UDim2.fromOffset(12, 11)
+			actionRow.Size = UDim2.new(1, -24, 0, ACTION_H)
+			featuredBtn.Size = UDim2.new(1, -24, 0, 34)
+			featuredBtn.Position = UDim2.new(0, 12, 1, -31)
+			featuredDesc.Size = UDim2.new(1, -24, 0, 30)
+			featuredFoot.Size = UDim2.new(1, -24, 0, 12)
+			featuredFoot.Position = UDim2.new(0, 12, 1, -12)
+			netTitle.Position = UDim2.fromOffset(12, 11)
+			netTitle.Size = UDim2.new(1, -40, 0, 18)
+			netStatus.Position = UDim2.fromOffset(12, 32)
+			netStatus.Size = UDim2.new(1, -28, 0, 14)
+			liveWell.Position = UDim2.fromOffset(12, 57)
+			liveWell.Size = UDim2.new(1, -24, 0, 49)
+			netActive.Position = UDim2.fromOffset(10, 8)
+			netActive.Size = UDim2.new(1, -20, 0, 14)
+			netBridge.Position = UDim2.fromOffset(10, 24)
+			netBridge.Size = UDim2.new(1, -20, 0, 14)
+			if portrait then
+				leftCol.Position = UDim2.fromOffset(0, 0)
+				leftCol.Size = UDim2.new(1, 0, 0, 152)
+				networkCard.Position = UDim2.fromOffset(0, 0)
+				networkCard.Size = UDim2.new(0.5, -5, 0, 152)
+				featuredCard.Position = UDim2.new(0.5, 5, 0, 0)
+				featuredCard.Size = UDim2.new(0.5, -5, 0, 152)
+				editorPanel.Position = UDim2.fromOffset(0, 164)
+				editorPanel.Size = UDim2.new(1, 0, 1, -164)
+				resizeActionButtons(rootW)
+			else
+				leftCol.Position = UDim2.fromOffset(0, 0)
+				leftCol.Size = UDim2.new(0, LEFT_W, 1, 0)
+				networkCard.Position = UDim2.fromOffset(0, 0)
+				networkCard.Size = UDim2.new(1, 0, 0, 120)
+				featuredCard.Position = UDim2.fromOffset(0, 132)
+				featuredCard.Size = UDim2.new(1, 0, 1, -132)
+				editorPanel.Position = UDim2.fromOffset(LEFT_W + 12, 0)
+				editorPanel.Size = UDim2.new(1, -(LEFT_W + 12), 1, 0)
+				resizeActionButtons(rootW - (LEFT_W + 12))
+			end
+		end
+		if lastTabsMobile ~= isMobile then
+			lastTabsMobile = isMobile
+			if rebuildTabs then
+				rebuildTabs()
+			end
+		end
+	end
+	table.insert(layoutHooks, relayoutExecutor)
+
+	local function loadActive()
+		box.Text = files[activeFile].text
+		rebuildTabs()
+	end
+
+	rebuildTabs = function()
+		for _, c in ipairs(tabStrip:GetChildren()) do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+
+		local tabH = isMobile and 40 or 29
+		local closeW = isMobile and 40 or 16
+		for i, f in ipairs(files) do
+			local active = (i == activeFile)
+			local chip = new("TextButton", {
+				Text = "",
+				Size = UDim2.fromOffset(isMobile and 152 or 0, tabH),
+				AutomaticSize = isMobile and Enum.AutomaticSize.None or Enum.AutomaticSize.X,
+				BackgroundColor3 = Color3.fromRGB(24, 32, 48),
+				BackgroundTransparency = active and 0 or 1,
+				AutoButtonColor = false,
+				LayoutOrder = i,
+				Parent = tabStrip,
+			}, {
+				corner(R.xs),
+				new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 7) }),
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, 7),
+				}),
+			})
+			local chipStroke = stroke(active and Color3.fromRGB(42, 55, 77) or T.line, 1, active and 0 or 1)
+			chipStroke.Parent = chip
+
+			label({
+				Text = f.name,
+				Size = UDim2.fromOffset(0, tabH),
+				AutomaticSize = Enum.AutomaticSize.X,
+				TextSize = FS.micro,
+				Bold = active,
+				Color = active and T.text or T.faint,
+				LayoutOrder = 1,
+				Parent = chip,
+			})
+
+			local x = new("TextButton", {
+				Text = "×",
+				Size = UDim2.fromOffset(closeW, closeW),
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				Font = UI_FONT_BOLD,
+				TextSize = 12,
+				TextColor3 = active and T.text or T.faint,
+				LayoutOrder = 2,
+				Parent = chip,
+			})
+			x.MouseButton1Click:Connect(function()
+				closeFile(i)
+			end)
+			chip.MouseButton1Click:Connect(function()
+				switchFile(i)
+			end)
+		end
+
+		local add = new("TextButton", {
+			Text = "+",
+			Size = UDim2.fromOffset(isMobile and 40 or 26, isMobile and 40 or 26),
+			BackgroundColor3 = T.surface2,
+			AutoButtonColor = false,
+			Font = UI_FONT_BOLD,
+			TextSize = 14,
+			TextColor3 = T.muted,
+			LayoutOrder = 1000,
+			Parent = tabStrip,
+		}, {
+			corner(7),
+			stroke(T.line, 1, 0),
+		})
+		add.MouseEnter:Connect(function()
+			tween(add, 0.1, { BackgroundColor3 = T.surface3 })
+		end)
+		add.MouseLeave:Connect(function()
+			tween(add, 0.1, { BackgroundColor3 = T.surface2 })
+		end)
+		add.MouseButton1Click:Connect(function()
+			fileCounter += 1
+			newFile("script" .. fileCounter .. ".lua", "")
+		end)
+	end
+
+	switchFile = function(i)
+		if i == activeFile then
+			return
+		end
+		files[activeFile].text = box.Text
+		activeFile = i
+		loadActive()
+	end
+
+	closeFile = function(i)
+		files[activeFile].text = box.Text
+		table.remove(files, i)
+		if #files == 0 then
+			fileCounter += 1
+			table.insert(files, { name = "script" .. fileCounter .. ".lua", text = "" })
+		end
+		if i < activeFile then
+			activeFile -= 1
+		end
+		activeFile = math.clamp(activeFile, 1, #files)
+		loadActive()
+	end
+
+	newFile = function(name, text)
+		if #files >= MAX_FILES then
+			toast("Close a tab first (max " .. MAX_FILES .. ")", T.warn)
+			return
+		end
+		files[activeFile].text = box.Text
+		table.insert(files, { name = name, text = text })
+		activeFile = #files
+		loadActive()
+	end
+
+	rebuildTabs()
+
+	local menuOverlay = new("TextButton", {
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 20,
+		Parent = editorPanel,
+	})
+
+	local menu = new("Frame", {
+		Size = UDim2.fromOffset(isMobile and 210 or 174, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, isMobile and -8 or -10, 0, isMobile and 46 or 46),
+		BackgroundColor3 = T.card,
+		Active = true,
+		Parent = menuOverlay,
+	}, {
+		corner(R.md),
+		stroke(T.lineStrong, 1, 0),
+		new("UIPadding", {
+			PaddingTop = UDim.new(0, 5),
+			PaddingBottom = UDim.new(0, 5),
+			PaddingLeft = UDim.new(0, 5),
+			PaddingRight = UDim.new(0, 5),
+		}),
+		new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+
+	local function menuItem(order, text, fn)
+		local b = new("TextButton", {
+			Text = text,
+			Size = UDim2.new(1, 0, 0, isMobile and 42 or 32),
+			BackgroundColor3 = T.surface3,
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Font = UI_FONT,
+			TextSize = FS.caption,
+			TextColor3 = T.text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = order,
+			Parent = menu,
+		}, {
+			corner(R.sm),
+			new("UIPadding", { PaddingLeft = UDim.new(0, 10) }),
+		})
+		b.MouseEnter:Connect(function()
+			tween(b, 0.1, { BackgroundTransparency = 0 })
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, 0.1, { BackgroundTransparency = 1 })
+		end)
+		b.MouseButton1Click:Connect(function()
+			menuOverlay.Visible = false
+			fn()
+		end)
+	end
+
+	menuItem(1, "Save to Scripts", function()
+		saveScript(files[activeFile].name, box.Text)
+	end)
+	menuItem(2, "Duplicate tab", function()
+		fileCounter += 1
+		newFile("script" .. fileCounter .. ".lua", box.Text)
+	end)
+	menuItem(3, "Close other tabs", function()
+		local keep = { name = files[activeFile].name, text = box.Text }
+		files = { keep }
+		activeFile = 1
+		loadActive()
+	end)
+
+	menuBtn.MouseEnter:Connect(function()
+		tween(menuBtn, 0.12, { BackgroundColor3 = T.surface3 })
+	end)
+	menuBtn.MouseLeave:Connect(function()
+		tween(menuBtn, 0.12, { BackgroundColor3 = T.surface2 })
+	end)
+	menuBtn.MouseButton1Click:Connect(function()
+		menuOverlay.Visible = not menuOverlay.Visible
+	end)
+	menuOverlay.MouseButton1Click:Connect(function()
+		menuOverlay.Visible = false
+	end)
+
+	local lastFireAt = 0
+
+	local saidTap = {}
+	local function fireExecute(why)
+		local nowT = os.clock()
+		if nowT - lastFireAt < 0.4 then
+			return
+		end
+		lastFireAt = nowT
+		if not saidTap[why] and type(tbo_report) == "function" then
+			saidTap[why] = true
+			pcall(tbo_report, string.format(
+				"EXECUTE tap delivered by %s - this build's panel asks both " ..
+				"layers; `button` means GUI click signals reach a CoreGui-parented " ..
+				"ScreenGui here, `uis hit-test` means only UserInputService did",
+				why))
+		end
+		releaseFocus()
+		log("info", string.format("EXECUTE tap (%s) - %d byte(s) from %s", why, #box.Text, files[activeFile].name))
+		task.spawn(runScript, box.Text, files[activeFile].name, function(isRunning)
+			executeBtn.Text = isRunning and "RUNNING..." or "EXECUTE"
+		end)
+	end
+
+	local function hitExecute(pos)
+		if not pos then return false end
+		if not isOpen or activeTab ~= "Executor" or uploadModalOpen then return false end
+		if executeBtn.Parent == nil then return false end
+		local ap, asz = executeBtn.AbsolutePosition, executeBtn.AbsoluteSize
+		if not ap or not asz then return false end
+		if asz.X <= 0 or asz.Y <= 0 then return false end
+		local slop = 10
+		return pos.X >= ap.X - slop and pos.X <= ap.X + asz.X + slop
+			and pos.Y >= ap.Y - slop and pos.Y <= ap.Y + asz.Y + slop
+	end
+	executeBtn.MouseButton1Click:Connect(function()
+		fireExecute("button")
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local okp, pos = pcall(function()
+			return input.Position
+		end)
+		if okp and hitExecute(pos) then
+			fireExecute("uis hit-test")
+		end
+	end)
+
+	clearBtn.MouseButton1Click:Connect(function()
+		box.Text = ""
+	end)
+
+	clipboardBtn.MouseButton1Click:Connect(function()
+		releaseFocus()
+		if type(getclipboard) ~= "function" then
+			log("warn", "Clipboard is not available in this build")
+			toast("Clipboard unavailable", T.warn)
+			return
+		end
+		local okClip, txt = pcall(getclipboard)
+		if not okClip or type(txt) ~= "string" or txt:match("^%s*$") then
+			log("warn", "Clipboard is empty")
+			toast("Clipboard is empty", T.warn)
+			return
+		end
+		files[activeFile].text = txt
+		box.Text = txt
+		log("info", string.format("Pasted %d bytes from the clipboard", #txt))
+		task.spawn(runScript, txt, "clipboard.lua", function(isRunning)
+			executeBtn.Text = isRunning and "RUNNING..." or "EXECUTE"
+		end)
+	end)
+end)
+section("Scripts and Cloud", function()
+	local TAG_SOLID = {
+		["Built-In"] = Color3.fromRGB(88, 140, 255),
+		Saved = Color3.fromRGB(74, 222, 156),
+		Visual = Color3.fromRGB(255, 122, 168),
+		Utility = T.info,
+		Fun = T.warn,
+		Basics = T.accent2,
+	}
+
+	local function makeSearchBar(parent, placeholder, buttonText, buttonWidth)
+		local bw = math.max(buttonWidth, 90)
+		local bar = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 46),
+			Position = UDim2.fromOffset(0, 0),
+			BackgroundTransparency = 1,
+			Parent = parent,
+		})
+		local field = new("Frame", {
+			Size = UDim2.new(1, -(bw + 8), 1, 0),
+			BackgroundColor3 = T.input,
+			Parent = bar,
+		}, {
+			corner(R.sm),
+			stroke(Color3.fromRGB(35, 43, 57), 1, 0),
+		})
+		searchIcon(field, 12, 15)
+
+		local input = new("TextBox", {
+			Size = UDim2.new(1, -49, 1, 0),
+			Position = UDim2.fromOffset(37, 0),
+			BackgroundTransparency = 1,
+			Font = UI_FONT,
+			TextSize = FS.body,
+			TextColor3 = T.text,
+			PlaceholderText = placeholder,
+			PlaceholderColor3 = T.muted,
+			Text = "",
+			ClearTextOnFocus = false,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ClipsDescendants = true,
+			Parent = field,
+		})
+
+		local btn = button({
+			Text = buttonText,
+			Style = "primary",
+			Radius = R.sm,
+			Size = UDim2.fromOffset(bw, 46),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			TextSize = FS.caption,
+			Parent = bar,
+		})
+		return bar, input, btn
+	end
+
+	local function glyphTile(parent, glyph, color, size)
+		local holder = new("Frame", {
+			Size = UDim2.fromOffset(size, size),
+			BackgroundColor3 = color:Lerp(T.card, 0.83),
+			Parent = parent,
+		}, {
+			corner(R.sm),
+			stroke(color, 1, 0.75),
+		})
+		new("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = glyph,
+			Font = UI_FONT_BOLD,
+			TextSize = 11,
+			TextColor3 = color:Lerp(WHITE, 0.28),
+			Parent = holder,
+		})
+		return holder
+	end
+
+	local function scriptRow(parent, opts)
+		local tall = opts.desc ~= nil
+		local actionList = opts.actions or {}
+		local actionBtns = {}
+		local actionLayout = nil
+		local tileSize = 32
+		local textX = 56
+		local topFrame, descLabel, midFrame, nameLabel
+		local actions = new("Frame", {
+			Size = UDim2.fromOffset(0, 30),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			BackgroundTransparency = 1,
+			Parent = nil,
+		})
+		local rowH = 60
+		local row = new("Frame", {
+			Size = UDim2.new(1, 0, 0, rowH),
+			BackgroundColor3 = T.card,
+			LayoutOrder = opts.order or 0,
+			Parent = parent,
+		}, {
+			corner(R.lg),
+			stroke(T.line, 1, 0),
+		})
+		actions.Parent = row
+		actionLayout = new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 6),
+		})
+		actionLayout.Parent = actions
+
+		local tagColor = TAG_SOLID[opts.tag] or T.accent
+		local rowStroke = row:FindFirstChildOfClass("UIStroke")
+		row.MouseEnter:Connect(function()
+			if rowStroke then
+				tween(rowStroke, 0.12, { Color = T.lineStrong })
+			end
+		end)
+		row.MouseLeave:Connect(function()
+			if rowStroke then
+				tween(rowStroke, 0.12, { Color = T.line })
+			end
+		end)
+
+		local glyph = (opts.tag and opts.tag:sub(1, 1) or opts.name:sub(1, 1)):upper()
+		local iconTile = glyphTile(row, glyph, tagColor, tileSize)
+		iconTile.Position = UDim2.fromOffset(12, 14)
+
+		local function buildTextFrames()
+			if tall then
+				topFrame = new("Frame", {
+					Size = UDim2.new(1, 0, 0, 22),
+					Position = UDim2.fromOffset(textX, 10),
+					BackgroundTransparency = 1,
+					Parent = row,
+				}, {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						SortOrder = Enum.SortOrder.LayoutOrder,
+						Padding = UDim.new(0, 8),
+					}),
+				})
+				nameLabel = label({
+					Text = opts.name,
+					Size = UDim2.fromOffset(0, 22),
+					AutomaticSize = Enum.AutomaticSize.X,
+					Bold = true,
+					TextSize = FS.heading,
+					Truncate = true,
+					LayoutOrder = 1,
+					Parent = topFrame,
+				})
+				new("UISizeConstraint", { MaxSize = Vector2.new(260, 22), Parent = nameLabel })
+				if opts.tag then
+					solidPill(topFrame, opts.tag, tagColor, 2)
+				end
+				descLabel = label({
+					Text = opts.desc,
+					Size = UDim2.new(1, 0, 0, 18),
+					Position = UDim2.fromOffset(textX, 33),
+					Color = T.muted,
+					TextSize = FS.caption,
+					Truncate = true,
+					Parent = row,
+				})
+			else
+				midFrame = new("Frame", {
+					Size = UDim2.new(1, 0, 1, 0),
+					Position = UDim2.fromOffset(textX, 0),
+					BackgroundTransparency = 1,
+					Parent = row,
+				}, {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						SortOrder = Enum.SortOrder.LayoutOrder,
+						Padding = UDim.new(0, 8),
+					}),
+				})
+				nameLabel = label({
+					Text = opts.name,
+					Size = UDim2.fromOffset(0, 22),
+					AutomaticSize = Enum.AutomaticSize.X,
+					Bold = true,
+					TextSize = FS.heading,
+					Truncate = true,
+					LayoutOrder = 1,
+					Parent = midFrame,
+				})
+				new("UISizeConstraint", { MaxSize = Vector2.new(260, 22), Parent = nameLabel })
+				if opts.tag then
+					solidPill(midFrame, opts.tag, tagColor, 2)
+				end
+			end
+		end
+		buildTextFrames()
+
+		for i, a in ipairs(actionList) do
+			local style = a.style
+			if not style then
+				if a.text == "Execute" then
+					style = "primary"
+				elseif a.text == "Delete" then
+					style = "danger"
+				elseif a.text == "Save" then
+					style = "gray"
+				else
+					style = "outline"
+				end
+			end
+			local b = button({
+				Text = a.text,
+				Style = style,
+				Radius = R.sm,
+				Size = UDim2.fromOffset(a.width or 66, 30),
+				TextSize = FS.micro,
+				LayoutOrder = i,
+				Parent = actions,
+			})
+			actionBtns[i] = { btn = b, base = a.width or 66, text = a.text, fn = a.fn }
+			b.MouseButton1Click:Connect(a.fn)
+		end
+
+		local function applyRowLayout()
+			if row.Parent == nil then
+				return
+			end
+			local mobile = isMobile
+			local vert = mobile and isPortrait
+			local gap = mobile and 8 or 6
+			local btnH = mobile and 44 or 30
+			local widths = {}
+			local maxW = 0
+			local totalW = 0
+			for i, item in ipairs(actionBtns) do
+				local w = item.base
+				if item.text == "Execute" then
+					w = math.max(w, mobile and 80 or 72)
+				end
+				if mobile then
+					w += 8
+				end
+				widths[i] = w
+				if w > maxW then
+					maxW = w
+				end
+				if i > 1 then
+					totalW += gap
+				end
+				totalW += w
+			end
+			local numActions = #actionBtns
+			local actionsW = vert and maxW or (numActions > 0 and totalW or 0)
+			local actionsH = btnH
+			if vert and numActions > 0 then
+				actionsH = numActions * btnH + (numActions - 1) * gap
+			end
+			local newRowH
+			if mobile then
+				newRowH = vert and math.max(100, actionsH + 12) or 72
+			else
+				newRowH = 60
+			end
+			local newTile = mobile and 38 or 32
+			local newTextX = mobile and 56 or 56
+			row.Size = UDim2.new(1, 0, 0, newRowH)
+			iconTile.Size = UDim2.fromOffset(newTile, newTile)
+			iconTile.Position = UDim2.fromOffset(12, math.floor((newRowH - newTile) / 2))
+			actions.Size = UDim2.fromOffset(actionsW, actionsH)
+			actions.AnchorPoint = Vector2.new(1, 0.5)
+			actions.Position = UDim2.new(1, mobile and -10 or -12, 0.5, 0)
+			actionLayout.FillDirection = vert and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+			actionLayout.HorizontalAlignment = vert and Enum.HorizontalAlignment.Center or Enum.HorizontalAlignment.Right
+			actionLayout.VerticalAlignment = vert and Enum.VerticalAlignment.Center or Enum.VerticalAlignment.Center
+			actionLayout.Padding = UDim.new(0, gap)
+			for i, item in ipairs(actionBtns) do
+				item.btn.Size = UDim2.fromOffset(widths[i], btnH)
+			end
+			local sidePad = mobile and 20 or 24
+			local textW = -(newTextX + actionsW + sidePad)
+			if tall then
+				topFrame.Position = UDim2.fromOffset(textX, mobile and (vert and 12 or 10) or 10)
+				topFrame.Size = UDim2.new(1, textW, 0, 22)
+				descLabel.Position = UDim2.fromOffset(textX, mobile and (vert and 38 or 33) or 33)
+				descLabel.Size = UDim2.new(1, textW, 0, mobile and 20 or 16)
+			else
+				midFrame.Position = UDim2.fromOffset(textX, 0)
+				midFrame.Size = UDim2.new(1, textW, 1, 0)
+			end
+			if nameLabel then
+				local parentCon = nameLabel:FindFirstChildOfClass("UISizeConstraint")
+				if parentCon then
+					local maxName = mobile and (vert and 130 or 320) or 240
+					parentCon.MaxSize = Vector2.new(maxName, 22)
+				end
+			end
+		end
+
+		applyRowLayout()
+		table.insert(layoutHooks, applyRowLayout)
+		return row
+	end
+
+	local scriptsRoot = pageRoots.Scripts
+	pageHeader(scriptsRoot, "Scripts", "Saved, uploaded, and built-in scripts", "LIBRARY")
+	local scriptsBar, scriptsInput, uploadBtn = makeSearchBar(scriptsRoot, "Search scripts...", "Upload", 84)
+	scriptsBar.Position = UDim2.fromOffset(0, 59)
+	scriptsBar.Size = UDim2.new(1, 0, 0, 46)
+
+	local savedList = new("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -111),
+		Position = UDim2.fromOffset(0, 111),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = T.lineStrong,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Parent = scriptsRoot,
+	}, {
+		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		new("UIPadding", { PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }),
+	})
+
+	table.insert(layoutHooks, function(_, _, _, _, _, _, _, rootH)
+		if isMobile then
+			scriptsBar.Position = UDim2.fromOffset(0, 50)
+			savedList.Position = UDim2.fromOffset(0, 104)
+			savedList.Size = UDim2.new(1, 0, 1, -104)
+		else
+			scriptsBar.Position = UDim2.fromOffset(0, 59)
+			savedList.Position = UDim2.fromOffset(0, 111)
+			savedList.Size = UDim2.new(1, 0, 1, -111)
+		end
+	end)
+
+	local savedEmpty = label({
+		Text = "",
+		Size = UDim2.new(1, 0, 0, 80),
+		Color = T.muted,
+		TextSize = FS.caption,
+		Wrapped = true,
+		AlignX = Enum.TextXAlignment.Center,
+		LayoutOrder = 1e6,
+		Parent = savedList,
+	})
+	savedEmpty.Visible = false
+
+	local savedRows = {}
+	local topOrder, bottomOrder = 0, 0
+
+	local function filterSaved()
+		local q = trim(scriptsInput.Text):lower()
+		local shown = 0
+		for _, r in ipairs(savedRows) do
+			local match = q == "" or r.name:lower():find(q, 1, true) ~= nil
+			r.row.Visible = match
+			if match then
+				shown += 1
+			end
+		end
+		savedEmpty.Visible = shown == 0
+		savedEmpty.Text = #savedRows == 0 and "No scripts yet. Use Upload to add one." or "No scripts match your search."
+	end
+	scriptsInput:GetPropertyChangedSignal("Text"):Connect(filterSaved)
+
+	local function addSavedRow(name, tag, code, atTop, desc)
+		local order
+		if atTop then
+			topOrder -= 1
+			order = topOrder
+		else
+			bottomOrder += 1
+			order = bottomOrder
+		end
+
+		local entry = { name = name, tag = tag }
+		entry.row = scriptRow(savedList, {
+			name = name,
+			tag = tag,
+			desc = desc,
+			order = order,
+			actions = {
+				{
+					text = "Delete",
+					width = 62,
+					fn = function()
+						if entry.tag == "Saved" and type(delfile) == "function" then
+							pcall(delfile, SAVED_DIR .. "/" .. entry.name)
+						end
+						entry.row:Destroy()
+						for i, r in ipairs(savedRows) do
+							if r == entry then
+								table.remove(savedRows, i)
+								break
+							end
+						end
+						filterSaved()
+						toast("Deleted " .. name)
+					end,
+				},
+				{
+					text = "Execute",
+					width = 72,
+					fn = function()
+						task.spawn(runScript, code, name)
+					end,
+				},
+			},
+		})
+		table.insert(savedRows, entry)
+		filterSaved()
+	end
+
+	local SAVED_DIR = "Scripts"
+	local function fileSafe(name)
+		local n = tostring(name or "script.lua"):gsub("[^%w%._ -]", "_")
+		if n:sub(-4):lower() ~= ".lua" then
+			n = n .. ".lua"
+		end
+		return n
+	end
+
+	saveScript = function(name, code)
+		if code:match("^%s*$") then
+			toast("Nothing to save", T.warn)
+			return
+		end
+		local fname = fileSafe(name)
+		local stored = false
+		if type(writefile) == "function" then
+			stored = (pcall(writefile, SAVED_DIR .. "/" .. fname, code) == true)
+		end
+		addSavedRow(fname, stored and "Saved" or nil, code, true, "Saved on this device")
+		log("info", (stored and "Saved " or "Saved in memory only ")
+			.. SAVED_DIR .. "/" .. fname)
+		toast((stored and "Saved " or "Saved (memory) ") .. fname)
+	end
+
+	if type(listfiles) == "function" and type(readfile) == "function" then
+		local okL, list = pcall(listfiles, SAVED_DIR)
+		if okL and type(list) == "table" then
+			for _, n in ipairs(list) do
+				if type(n) == "string" and n:lower():sub(-4) == ".lua" then
+					local okR, txt = pcall(readfile, SAVED_DIR .. "/" .. n)
+					if okR and type(txt) == "string" and txt:match("%S") then
+						addSavedRow(n, "Saved", txt, false)
+					end
+				end
+			end
+		end
+	end
+
+	for _, s in ipairs(BUILTIN_SCRIPTS) do
+		addSavedRow(s.name, "Built-In", s.code, false, s.desc)
+	end
+
+	local overlay = new("TextButton", {
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = T.overlay,
+		BackgroundTransparency = 0.46,
+		Visible = false,
+		ZIndex = 60,
+		Parent = gui,
+	})
+
+	local anchor = new("Frame", {
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Parent = overlay,
+	})
+
+	local card = new("Frame", {
+		Active = true,
+		Size = UDim2.fromOffset(352, 336),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = T.card,
+		Parent = anchor,
+	}, {
+		corner(R.lg),
+		new("UIScale", { Name = "Scale" }),
+		stroke(T.lineStrong, 1, 0),
+	})
+
+	local modalAccent = new("Frame", {
+		Size = UDim2.fromOffset(28, 3),
+		Position = UDim2.fromOffset(24, 18),
+		BackgroundColor3 = T.accent,
+		BorderSizePixel = 0,
+		Parent = card,
+	}, { corner(2) })
+	onAccent(modalAccent, function()
+		modalAccent.BackgroundColor3 = T.accent
+	end)
+
+	label({
+		Text = "Upload Script",
+		Size = UDim2.fromOffset(240, 26),
+		Position = UDim2.fromOffset(24, 24),
+		Bold = true,
+		TextSize = 17,
+		Parent = card,
+	})
+
+	local closeX = new("TextButton", {
+		Text = "×",
+		Size = UDim2.fromOffset(42, 42),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 14),
+		BackgroundColor3 = T.surface3,
+		AutoButtonColor = false,
+		Font = UI_FONT_BOLD,
+		TextSize = 18,
+		TextColor3 = T.muted,
+		Parent = card,
+	}, {
+		corner(R.sm),
+		stroke(T.line, 1, 0),
+	})
+	closeX.MouseEnter:Connect(function()
+		tween(closeX, 0.12, { BackgroundColor3 = T.surface3:Lerp(WHITE, 0.06) })
+	end)
+	closeX.MouseLeave:Connect(function()
+		tween(closeX, 0.12, { BackgroundColor3 = T.surface3 })
+	end)
+
+	label({
+		Text = "Add a client script to your library.",
+		Size = UDim2.new(1, -48, 0, 18),
+		Position = UDim2.fromOffset(24, 56),
+		Color = T.muted,
+		TextSize = FS.caption,
+		Parent = card,
+	})
+
+	local function makeField(labelText, placeholder, y, multi)
+		local fh = multi and 78 or 60
+		local f = new("Frame", {
+			Size = UDim2.fromOffset(304, fh),
+			Position = UDim2.fromOffset(24, y),
+			BackgroundColor3 = T.input,
+			Parent = card,
+		}, {
+			corner(R.sm),
+			stroke(T.line, 1, 0),
+		})
+		local st = f:FindFirstChildOfClass("UIStroke")
+
+		label({
+			Text = labelText,
+			Size = UDim2.fromOffset(140, 16),
+			Position = UDim2.fromOffset(10, 6),
+			Color = T.muted,
+			TextSize = FS.micro,
+			Bold = true,
+			Parent = f,
+		})
+
+		local input = new("TextBox", {
+			Size = UDim2.new(1, -20, 0, multi and 46 or 28),
+			Position = UDim2.fromOffset(10, 24),
+			BackgroundTransparency = 1,
+			Font = UI_FONT,
+			TextSize = FS.body,
+			TextColor3 = T.text,
+			PlaceholderText = placeholder,
+			PlaceholderColor3 = T.muted,
+			Text = "",
+			ClearTextOnFocus = false,
+			MultiLine = multi or false,
+			TextWrapped = false,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = multi and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
+			ClipsDescendants = true,
+			Parent = f,
+		})
+		input.Focused:Connect(function()
+			if st then
+				tween(st, 0.12, { Color = T.accent })
+			end
+		end)
+		input.FocusLost:Connect(function()
+			if st then
+				tween(st, 0.12, { Color = T.line })
+			end
+		end)
+		return input
+	end
+
+	local titleInput = makeField("Title", "Enter a title...", 88, false)
+	local scriptInput = makeField("Script", "Paste your script...", 156, true)
+
+	local addBtn = button({
+		Text = "Save Script",
+		Style = "primary",
+		Size = UDim2.fromOffset(304, 46),
+		Position = UDim2.fromOffset(24, 256),
+		Radius = R.sm,
+		TextSize = FS.caption,
+		Parent = card,
+	})
+
+	local function placeModal()
+		local sp, ss = stage.AbsolutePosition, stage.AbsoluteSize
+		local op = overlay.AbsolutePosition
+		anchor.Position = UDim2.fromOffset(math.floor(sp.X + ss.X / 2 - op.X), math.floor(sp.Y + ss.Y / 2 - op.Y))
+		card.Scale.Scale = fitScale
+	end
+
+	local function openModal()
+		placeModal()
+		overlay.Visible = true
+		uploadModalOpen = true
+	end
+
+	closeUploadModal = function()
+		overlay.Visible = false
+		uploadModalOpen = false
+	end
+
+	uploadBtn.MouseButton1Click:Connect(openModal)
+	closeX.MouseButton1Click:Connect(closeUploadModal)
+	overlay.MouseButton1Click:Connect(closeUploadModal)
+
+	addBtn.MouseButton1Click:Connect(function()
+		local name = trim(titleInput.Text)
+		local code = scriptInput.Text
+		if name == "" then
+			toast("Enter a title", T.warn)
+			return
+		end
+		if trim(code) == "" then
+			toast("Enter a script", T.warn)
+			return
+		end
+		saveScript(name, code)
+		titleInput.Text = ""
+		scriptInput.Text = ""
+		closeUploadModal()
+	end)
+
+	local function parseCloudResults(data)
+		local list = data.results or data.scripts or data
+		local out = {}
+		if type(list) ~= "table" then
+			return out
+		end
+		for _, item in ipairs(list) do
+			if type(item) == "table" then
+				table.insert(out, {
+					title = tostring(item.title or item.name or "Untitled"),
+					desc = tostring(item.description or item.desc or ""),
+					tag = tostring(item.tag or item.category or "Utility"),
+					code = tostring(item.script or item.code or ""),
+				})
+			end
+		end
+		return out
+	end
+
+	local function fetchCloud(query)
+		if SCRIPT_API_URL == "" then
+			return {}, "unconfigured", "Cloud search is not configured."
+		end
+		local HttpService = __tbo_svc("HttpService")
+		if not HttpService then
+			return {}, "unavailable", "Cloud search is unavailable right now."
+		end
+		local ok, body = pcall(function()
+			return HttpService:GetAsync(SCRIPT_API_URL .. HttpService:UrlEncode(query))
+		end)
+		if not ok then
+			return {}, "unavailable", "Cloud search is unavailable right now."
+		end
+		local ok2, data = pcall(function()
+			return HttpService:JSONDecode(body)
+		end)
+		if not ok2 then
+			return {}, "unavailable", "Cloud search returned an unreadable response."
+		end
+		return parseCloudResults(data), "api"
+	end
+
+	local cloudRoot = pageRoots.Cloud
+	pageHeader(cloudRoot, "Cloud", "Discover and run community scripts", "EXPLORE")
+	local cloudBar, cloudInput, cloudBtn = makeSearchBar(cloudRoot, "Search cloud scripts...", "Search", 84)
+	cloudBar.Position = UDim2.fromOffset(0, 59)
+	cloudBar.Size = UDim2.new(1, 0, 0, 46)
+
+	local cloudStatus = label({
+		Text = "",
+		Size = UDim2.new(1, 0, 0, 16),
+		Position = UDim2.fromOffset(0, 109),
+		Color = T.muted,
+		TextSize = FS.caption,
+		Truncate = true,
+		Visible = false,
+		Parent = cloudRoot,
+	})
+
+	local cloudList = new("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -133),
+		Position = UDim2.fromOffset(0, 133),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = T.lineStrong,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Parent = cloudRoot,
+	}, {
+		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		new("UIPadding", { PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }),
+	})
+
+	local cloudEmpty = new("Frame", {
+		Size = UDim2.new(0, 430, 0, 201),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(388, 354),
+		BackgroundColor3 = T.card,
+		Parent = cloudRoot,
+	}, {
+		corner(R.lg),
+		stroke(T.divider, 1, 0),
+	})
+	local emptyIconWrap = new("Frame", {
+		Size = UDim2.fromOffset(40, 40),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 28),
+		BackgroundColor3 = T.accent:Lerp(T.card, 0.9),
+		Parent = cloudEmpty,
+	}, {
+		corner(R.md),
+		stroke(T.accent, 1, 0.76),
+	})
+	local emptyIcon = makeIcon("cloud", emptyIconWrap)
+	emptyIcon.setColor(Color3.fromRGB(143, 176, 255), T.accent:Lerp(T.card, 0.9), false)
+	local cloudEmptyTitle = label({
+		Text = "Search the Cloud API",
+		Size = UDim2.new(1, -24, 0, 18),
+		Position = UDim2.fromOffset(12, 80),
+		Bold = true,
+		TextSize = 14,
+		AlignX = Enum.TextXAlignment.Center,
+		Parent = cloudEmpty,
+	})
+	local cloudEmptyDesc = label({
+		Text = "Enter a keyword and search to fetch community scripts from the Cloud API.",
+		Size = UDim2.new(1, -48, 0, 34),
+		Position = UDim2.fromOffset(24, 104),
+		Color = T.muted,
+		TextSize = FS.caption,
+		Wrapped = true,
+		LineHeight = 1.3,
+		AlignX = Enum.TextXAlignment.Center,
+		AlignY = Enum.TextYAlignment.Top,
+		Parent = cloudEmpty,
+	})
+	local cloudApiPill = new("Frame", {
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 151),
+		BackgroundColor3 = T.card,
+		Parent = cloudEmpty,
+	}, {
+		corner(5),
+		stroke(Color3.fromRGB(39, 49, 66), 1, 0),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+		new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 5),
+		}),
+	})
+	new("Frame", {
+		Size = UDim2.fromOffset(5, 5),
+		BackgroundColor3 = T.accent,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+		Parent = cloudApiPill,
+	}, { corner(3) })
+	label({
+		Text = "CLOUD API",
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Bold = true,
+		TextSize = FS.micro,
+		Color = Color3.fromRGB(147, 168, 201),
+		LayoutOrder = 2,
+		Parent = cloudApiPill,
+	})
+
+	table.insert(layoutHooks, function(_, _, _, _, _, _, rootW, rootH)
+		if isMobile then
+			cloudBar.Position = UDim2.fromOffset(0, 50)
+			cloudStatus.Position = UDim2.fromOffset(0, 99)
+			cloudStatus.Size = UDim2.new(1, 0, 0, 18)
+			cloudList.Position = UDim2.fromOffset(0, 104)
+			cloudList.Size = UDim2.new(1, 0, 1, -104)
+			local w = math.min(348, math.max(240, rootW - 8))
+			local topY = 104
+			local h = 200
+			cloudEmpty.Size = UDim2.fromOffset(w, h)
+			local areaH = math.max(h, rootH - topY)
+			cloudEmpty.Position = UDim2.fromOffset(math.floor(rootW / 2), topY + math.floor(areaH / 2))
+			emptyIconWrap.Size = UDim2.fromOffset(40, 40)
+			emptyIconWrap.Position = UDim2.new(0.5, 0, 0, 16)
+			cloudEmptyTitle.Size = UDim2.new(1, -24, 0, 22)
+			cloudEmptyTitle.Position = UDim2.fromOffset(12, 64)
+			cloudEmptyDesc.Size = UDim2.new(1, -36, 0, 58)
+			cloudEmptyDesc.Position = UDim2.fromOffset(18, 90)
+			cloudApiPill.Position = UDim2.new(0.5, 0, 0, 160)
+		else
+			cloudBar.Position = UDim2.fromOffset(0, 59)
+			cloudStatus.Position = UDim2.fromOffset(0, 109)
+			cloudStatus.Size = UDim2.new(1, 0, 0, 16)
+			cloudList.Position = UDim2.fromOffset(0, 133)
+			cloudList.Size = UDim2.new(1, 0, 1, -133)
+			local w = math.min(430, math.max(220, rootW))
+			cloudEmpty.Size = UDim2.fromOffset(w, 201)
+			cloudEmpty.Position = UDim2.fromOffset(math.floor(rootW / 2), 111 + math.floor((rootH - 111) / 2))
+			emptyIconWrap.Size = UDim2.fromOffset(40, 40)
+			emptyIconWrap.Position = UDim2.new(0.5, 0, 0, 28)
+			cloudEmptyTitle.Size = UDim2.new(1, -24, 0, 18)
+			cloudEmptyTitle.Position = UDim2.fromOffset(12, 80)
+			cloudEmptyDesc.Size = UDim2.new(1, -48, 0, 34)
+			cloudEmptyDesc.Position = UDim2.fromOffset(24, 104)
+			cloudApiPill.Position = UDim2.new(0.5, 0, 0, 151)
+		end
+	end)
+
+
+	local function setCloudEmpty(kind, query)
+		if kind == "results" then
+			cloudEmpty.Visible = false
+			return
+		end
+		cloudEmpty.Visible = true
+		if kind == "unconfigured" then
+			cloudEmptyTitle.Text = "Cloud search is not configured."
+			cloudEmptyDesc.Text = "Add a script API URL in the panel config to search community scripts."
+		elseif kind == "unavailable" then
+			cloudEmptyTitle.Text = "Cloud search unavailable"
+			cloudEmptyDesc.Text = "The Cloud API could not be reached. Try again in a moment."
+		elseif kind == "empty" then
+			cloudEmptyTitle.Text = query ~= "" and "No scripts found" or "No cloud scripts available"
+			cloudEmptyDesc.Text = query ~= ""
+				and ('No results for "' .. query .. '". Try another keyword.')
+				or "Search the Cloud API to fetch community scripts."
+		else
+			cloudEmptyTitle.Text = "Search the Cloud API"
+			cloudEmptyDesc.Text = "Enter a keyword and search to fetch community scripts from the Cloud API."
+		end
+	end
+
+	local cloudToken = 0
+	local function doCloudSearch()
+		local query = trim(cloudInput.Text)
+		cloudToken += 1
+		local token = cloudToken
+
+		for _, c in ipairs(cloudList:GetChildren()) do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		if SCRIPT_API_URL == "" then
+			cloudStatus.Visible = false
+			setCloudEmpty("unconfigured")
+			return
+		end
+		cloudStatus.Visible = true
+		cloudStatus.Text = "Searching..."
+		cloudEmpty.Visible = false
+
+		task.spawn(function()
+			local results, source, note = fetchCloud(query)
+			if token ~= cloudToken then
+				return
+			end
+			if note then
+				if #results == 0 then
+					cloudStatus.Visible = false
+					setCloudEmpty(source == "unconfigured" and "unconfigured" or "unavailable", query)
+					return
+				end
+			end
+			if #results == 0 then
+				cloudStatus.Visible = false
+				setCloudEmpty("empty", query)
+				return
+			end
+
+			local head = query == ""
+				and (#results .. " cloud script" .. (#results == 1 and "" or "s"))
+				or (#results .. " result" .. (#results == 1 and "" or "s") .. ' for "' .. query .. '"')
+			cloudStatus.Visible = true
+			cloudStatus.Text = head
+			setCloudEmpty("results")
+
+			for i, s in ipairs(results) do
+				scriptRow(cloudList, {
+					name = s.title,
+					tag = s.tag,
+					desc = s.desc,
+					order = i,
+					actions = {
+						{
+							text = "Save",
+							width = 60,
+							fn = function()
+								saveScript(s.title, s.code)
+							end,
+						},
+						{
+							text = "Execute",
+							width = 72,
+							fn = function()
+								task.spawn(runScript, s.code, s.title)
+							end,
+						},
+					},
+				})
+			end
+		end)
+	end
+
+	cloudBtn.MouseButton1Click:Connect(doCloudSearch)
+	cloudInput.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			doCloudSearch()
+		end
+	end)
+	setCloudEmpty(SCRIPT_API_URL == "" and "unconfigured" or "idle", "")
+	task.defer(doCloudSearch)
+end)
+section("AI", function()
+	local MODELS = {
+		{
+			id = "nova-pro",
+			name = "Nova 4 Pro",
+			blurb = "Most capable. Best for long, careful answers.",
+			tags = { "Vision", "Reasoning" },
+			vision = true,
+			glyph = "N",
+			colors = { Color3.fromRGB(110, 140, 255), Color3.fromRGB(176, 100, 255) },
+			speed = 3,
+			think = 1.4,
+			image = "",
+		},
+		{
+			id = "nova-flash",
+			name = "Nova 4 Flash",
+			blurb = "Fast replies for everyday questions.",
+			tags = { "Vision", "Fast" },
+			vision = true,
+			glyph = "F",
+			colors = { Color3.fromRGB(60, 214, 170), Color3.fromRGB(70, 150, 240) },
+			speed = 7,
+			think = 0.6,
+			image = "",
+		},
+		{
+			id = "ember-code",
+			name = "Ember Code 2",
+			blurb = "Tuned for Luau and Roblox APIs.",
+			tags = { "Code", "Luau" },
+			vision = false,
+			glyph = "E",
+			colors = { Color3.fromRGB(255, 142, 82), Color3.fromRGB(240, 70, 112) },
+			speed = 5,
+			think = 0.9,
+			image = "",
+		},
+		{
+			id = "lumen-mini",
+			name = "Lumen Mini",
+			blurb = "Tiny and quick. Good for short snippets.",
+			tags = { "Fast", "Light" },
+			vision = false,
+			glyph = "L",
+			colors = { Color3.fromRGB(250, 212, 92), Color3.fromRGB(250, 150, 60) },
+			speed = 9,
+			think = 0.4,
+			image = "",
+		},
+		{
+			id = "atlas-vision",
+			name = "Atlas Vision",
+			blurb = "Reads screenshots and UI mockups.",
+			tags = { "Vision" },
+			vision = true,
+			glyph = "A",
+			colors = { Color3.fromRGB(92, 204, 250), Color3.fromRGB(60, 108, 232) },
+			speed = 4,
+			think = 1.0,
+			image = "",
+		},
+	}
+
+
+	local TAG_COLORS = {
+		Vision = T.info,
+		Fast = T.ok,
+		Code = T.warn,
+		Luau = T.warn,
+		Reasoning = T.accent2,
+		Light = T.muted,
+	}
+
+	local function tagPill(parent, tag, order)
+		local c = TAG_COLORS[tag] or T.muted
+		local p = new("Frame", {
+			Size = UDim2.fromOffset(0, 18),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = c:Lerp(T.card, 0.88),
+			LayoutOrder = order or 1,
+			Parent = parent,
+		}, {
+			corner(R.xs),
+			new("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }),
+		})
+		label({
+			Text = tag,
+			Size = UDim2.fromOffset(0, 18),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Color = c:Lerp(WHITE, 0.18),
+			TextSize = FS.micro,
+			Bold = true,
+			Parent = p,
+		})
+		return p
+	end
+
+	local aiMode = "chat"
+	local aiModel = MODELS[1]
+	local pendingImage = false
+	local imageCounter = 0
+	local AI_H = 44
+	local INPUT_H = 46
+
+	local function modelIcon(parent, model, size)
+		return tile(parent, model.glyph, model.colors[1], model.colors[2], size, model.image)
+	end
+
+	local function thumb(parent, w, h)
+		local f = new("Frame", {
+			Size = UDim2.fromOffset(w, h),
+			BackgroundColor3 = T.surface3,
+			ClipsDescendants = true,
+			Parent = parent,
+		}, {
+			corner(R.sm),
+			stroke(T.line, 1, 0),
+		})
+		gradient(T.info, T.accent2, 35, f)
+		new("Frame", {
+			Size = UDim2.fromScale(0.24, 0.24 * w / h),
+			Position = UDim2.fromScale(0.64, 0.14),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 0.2,
+			Parent = f,
+		}, { corner(100) })
+		new("Frame", {
+			Size = UDim2.fromScale(1, 0.36),
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			BackgroundColor3 = T.well,
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			Parent = f,
+		})
+		return f
+	end
+
+	local aiPanel = panel({
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, 0),
+		Color = T.card,
+		Radius = R.lg,
+		Parent = pageRoots.AI,
+	})
+
+	local aiInner = new("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Parent = aiPanel,
+	}, {
+		new("UIPadding", {
+			PaddingTop = UDim.new(0, 14),
+			PaddingBottom = UDim.new(0, 14),
+			PaddingLeft = UDim.new(0, 14),
+			PaddingRight = UDim.new(0, 14),
+		}),
+	})
+
+	local seg = new("Frame", {
+		Size = UDim2.fromOffset(158, AI_H),
+		BackgroundColor3 = T.well,
+		Parent = aiInner,
+	}, {
+		corner(R.sm),
+		stroke(T.line, 1, 0),
+	})
+
+	local segPill = new("Frame", {
+		Size = UDim2.new(0.5, -6, 1, -6),
+		Position = UDim2.new(0, 3, 0, 3),
+		BackgroundColor3 = T.accent,
+		Parent = seg,
+	}, { corner(R.xs) })
+	onAccent(segPill, function()
+		segPill.BackgroundColor3 = T.accent
+	end)
+
+	local function segButton(text, xScale)
+		return new("TextButton", {
+			Text = string.upper(text),
+			Size = UDim2.new(0.5, 0, 1, 0),
+			Position = UDim2.new(xScale, 0, 0, 0),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Font = UI_FONT_BOLD,
+			TextSize = FS.micro,
+			TextColor3 = T.muted,
+			ZIndex = 2,
+			Parent = seg,
+		})
+	end
+	local chatSegBtn = segButton("Chat", 0)
+	local codeSegBtn = segButton("Code", 0.5)
+
+	local modelBtn, modelIconSlot, modelNameLabel
+	if ENABLE_MODEL_SELECTOR then
+		modelBtn = new("TextButton", {
+			Text = "",
+			AutoButtonColor = false,
+			Size = UDim2.fromOffset(200, AI_H),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			BackgroundColor3 = T.surface2,
+			Parent = aiInner,
+		}, {
+			corner(R.sm),
+			stroke(T.line, 1, 0),
+		})
+
+		modelIconSlot = new("Frame", {
+			Size = UDim2.fromOffset(AI_H - 10, AI_H - 10),
+			Position = UDim2.fromOffset(5, 5),
+			BackgroundTransparency = 1,
+			Parent = modelBtn,
+		})
+
+		modelNameLabel = label({
+			Text = "",
+			Size = UDim2.new(1, -(AI_H + 32), 1, 0),
+			Position = UDim2.fromOffset(AI_H + 2, 0),
+			Bold = true,
+			TextSize = FS.body,
+			Truncate = true,
+			Parent = modelBtn,
+		})
+
+		label({
+			Text = "▼",
+			Size = UDim2.new(0, 16, 1, 0),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 0),
+			Color = T.muted,
+			TextSize = FS.micro,
+			AlignX = Enum.TextXAlignment.Center,
+			Parent = modelBtn,
+		})
+	end
+
+	local aiBrandFrame
+	if not ENABLE_MODEL_SELECTOR then
+		aiBrandFrame = new("Frame", {
+			Size = UDim2.fromOffset(160, AI_H),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			Parent = aiInner,
+		})
+		local brandLogo = brandMark(aiBrandFrame, 26, R.sm)
+		brandLogo.Position = UDim2.fromOffset(0, math.floor((AI_H - 26) / 2))
+		label({
+			Text = "TBO Assistant",
+			Size = UDim2.new(1, -38, 0, 20),
+			Position = UDim2.fromOffset(36, 2),
+			Bold = true,
+			TextSize = FS.body,
+			Truncate = true,
+			Parent = aiBrandFrame,
+		})
+		label({
+			Text = "Chat and code preview",
+			Size = UDim2.new(1, -38, 0, 16),
+			Position = UDim2.fromOffset(36, 22),
+			Color = T.muted,
+			TextSize = FS.micro,
+			Truncate = true,
+			Parent = aiBrandFrame,
+		})
+	end
+
+	local inputBar = new("Frame", {
+		Size = UDim2.new(1, 0, 0, INPUT_H),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Parent = aiInner,
+	})
+
+	local attachBtn = new("TextButton", {
+		Text = "+",
+		Size = UDim2.fromOffset(INPUT_H, INPUT_H),
+		BackgroundColor3 = T.surface2,
+		AutoButtonColor = false,
+		Font = UI_FONT_BOLD,
+		TextSize = 19,
+		TextColor3 = T.text,
+		Parent = inputBar,
+	}, {
+		corner(R.sm),
+		stroke(T.line, 1, 0),
+	})
+	attachBtn.MouseEnter:Connect(function()
+		tween(attachBtn, 0.12, { BackgroundColor3 = T.surface3 })
+	end)
+	attachBtn.MouseLeave:Connect(function()
+		tween(attachBtn, 0.12, { BackgroundColor3 = T.surface2 })
+	end)
+
+	local aiInput = new("TextBox", {
+		Size = UDim2.new(1, -(INPUT_H + 8 + 80 + 8), 1, 0),
+		Position = UDim2.fromOffset(INPUT_H + 8, 0),
+		BackgroundColor3 = T.input,
+		Font = UI_FONT,
+		TextSize = FS.heading,
+		TextColor3 = T.text,
+		PlaceholderColor3 = T.muted,
+		PlaceholderText = "",
+		Text = "",
+		ClearTextOnFocus = false,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true,
+		Parent = inputBar,
+	}, {
+		corner(R.sm),
+		stroke(Color3.fromRGB(35, 43, 57), 1, 0),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
+	})
+
+	local inputStroke = aiInput:FindFirstChildOfClass("UIStroke")
+	aiInput.Focused:Connect(function()
+		if inputStroke then
+			tween(inputStroke, 0.12, { Color = T.accent })
+		end
+	end)
+	aiInput.FocusLost:Connect(function()
+		if inputStroke then
+			tween(inputStroke, 0.12, { Color = T.line })
+		end
+	end)
+	onAccent(aiInput, function()
+		if aiInput:IsFocused() and inputStroke then
+			inputStroke.Color = T.accent
+		end
+	end)
+
+	local sendBtn = button({
+		Text = "Send",
+		Style = "primary",
+		Radius = R.sm,
+		Size = UDim2.fromOffset(80, INPUT_H),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		TextSize = FS.caption,
+		Parent = inputBar,
+	})
+
+	local attachChip = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 46),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -(INPUT_H + 12)),
+		BackgroundColor3 = T.card,
+		Visible = false,
+		Parent = aiInner,
+	}, {
+		corner(R.sm),
+		stroke(T.line, 1, 0),
+	})
+
+	local chipThumbSlot = new("Frame", {
+		Size = UDim2.fromOffset(52, 34),
+		Position = UDim2.fromOffset(6, 6),
+		BackgroundTransparency = 1,
+		Parent = attachChip,
+	})
+	thumb(chipThumbSlot, 52, 34)
+
+	local chipName = label({
+		Text = "",
+		Size = UDim2.new(1, -110, 1, 0),
+		Position = UDim2.fromOffset(58, 0),
+		TextSize = FS.body,
+		Truncate = true,
+		Parent = attachChip,
+	})
+
+	local chipRemove = new("TextButton", {
+		Text = "×",
+		Size = UDim2.fromOffset(40, 40),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -4, 0.5, 0),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Font = UI_FONT_BOLD,
+		TextSize = 18,
+		TextColor3 = T.muted,
+		Parent = attachChip,
+	})
+
+	local threads = {}
+
+	local EMPTY_COPY = {
+		chat = {
+			title = "How can I help?",
+			chips = { "What can you do?", "Explain how tweens work" },
+		},
+		code = {
+			title = "What should we build?",
+			chips = { "Make a part that spins", "Write a frame counter" },
+		},
+	}
+
+	local function makeThread(mode)
+		local holder = new("Frame", {
+			BackgroundTransparency = 1,
+			Visible = false,
+			Parent = aiInner,
+		})
+
+		local sf = new("ScrollingFrame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 6,
+			ScrollBarImageColor3 = T.lineStrong,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			Parent = holder,
+		}, {
+			new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+			new("UIPadding", { PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 6) }),
+		})
+
+		local emptyList = new("UIListLayout", {
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 8),
+		})
+		local empty = new("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			Parent = holder,
+		}, { emptyList })
+
+		local iconWrap = new("Frame", {
+			Size = UDim2.fromOffset(58, 58),
+			BackgroundColor3 = T.well,
+			LayoutOrder = 1,
+			Parent = empty,
+		}, {
+			corner(R.lg),
+			stroke(T.line, 1, 0),
+		})
+
+		local iconSlot = new("Frame", {
+			Size = UDim2.fromOffset(44, 44),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Parent = iconWrap,
+		})
+
+		local copy = EMPTY_COPY[mode]
+		label({
+			Text = copy.title,
+			Size = UDim2.new(1, 0, 0, 28),
+			AlignX = Enum.TextXAlignment.Center,
+			Bold = true,
+			TextSize = 18,
+			LayoutOrder = 2,
+			Parent = empty,
+		})
+		local emptyDesc = label({
+			Text = mode == "code" and "Describe a script and preview a snippet." or "Ask a question or pick a suggestion below.",
+			Size = UDim2.new(1, -24, 0, 20),
+			AlignX = Enum.TextXAlignment.Center,
+			Color = T.muted,
+			TextSize = FS.caption,
+			Truncate = true,
+			LayoutOrder = 3,
+			Parent = empty,
+		})
+
+		for i, chipText in ipairs(copy.chips) do
+			local chip = button({
+				Text = chipText,
+				Style = "outline",
+				Radius = R.sm,
+				Size = UDim2.new(1, -24, 0, 44),
+				LayoutOrder = 3 + i,
+				TextSize = FS.caption,
+				Parent = empty,
+			})
+			new("UISizeConstraint", { MaxSize = Vector2.new(360, 1e5), Parent = chip })
+			chip.MouseButton1Click:Connect(function()
+				send(chipText)
+			end)
+		end
+
+		threads[mode] = {
+			holder = holder,
+			sf = sf,
+			empty = empty,
+			emptyList = emptyList,
+			iconWrap = iconWrap,
+			emptyDesc = emptyDesc,
+			iconSlot = iconSlot,
+			n = 0,
+		}
+	end
+
+	makeThread("chat")
+	makeThread("code")
+
+	table.insert(layoutHooks, function()
+		local compact = isMobile and not isPortrait
+		for _, th in pairs(threads) do
+			th.iconWrap.Visible = not compact
+			th.iconWrap.Size = compact and UDim2.fromOffset(0, 0) or UDim2.fromOffset(58, 58)
+			th.emptyDesc.Visible = not compact
+			th.emptyDesc.Size = compact and UDim2.new(1, -24, 0, 0) or UDim2.new(1, -24, 0, 20)
+			th.emptyList.Padding = UDim.new(0, compact and 6 or 8)
+		end
+	end)
+
+	local function scrollToBottom(thread)
+		thread.sf.CanvasPosition = Vector2.new(0, 1e5)
+	end
+
+	layoutAI = function()
+		local top = AI_H + 12
+		local bottom = INPUT_H + 12 + (pendingImage and 52 or 0)
+		for _, th in pairs(threads) do
+			th.holder.Position = UDim2.fromOffset(0, top)
+			th.holder.Size = UDim2.new(1, 0, 1, -(top + bottom))
+		end
+		attachChip.Visible = pendingImage
+	end
+
+	local function addTextLabel(parent, order, text, color, size, bold)
+		return new("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = order,
+			BackgroundTransparency = 1,
+			Text = text,
+			Font = bold and UI_FONT_BOLD or UI_FONT,
+			TextSize = size or FS.body,
+			TextColor3 = color or T.text,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			LineHeight = 1.2,
+			Parent = parent,
+		})
+	end
+
+	local function addNote(thread, text)
+		thread.n += 1
+		label({
+			Text = text,
+			Size = UDim2.new(1, 0, 0, 18),
+			AlignX = Enum.TextXAlignment.Center,
+			Color = T.muted,
+			TextSize = FS.caption,
+			LayoutOrder = thread.n,
+			Parent = thread.sf,
+		})
+		task.defer(scrollToBottom, thread)
+	end
+
+	local function addUserMessage(thread, text, withImage)
+		thread.n += 1
+		local row = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = thread.n,
+			Parent = thread.sf,
+		})
+
+		local bubble = new("Frame", {
+			Size = UDim2.fromOffset(0, 0),
+			AutomaticSize = Enum.AutomaticSize.XY,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			BackgroundColor3 = T.accent,
+			Parent = row,
+		}, {
+			corner(12),
+			new("UIPadding", {
+				PaddingTop = UDim.new(0, 9),
+				PaddingBottom = UDim.new(0, 9),
+				PaddingLeft = UDim.new(0, 13),
+				PaddingRight = UDim.new(0, 13),
+			}),
+			new("UIListLayout", {
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			}),
+		})
+		local bubbleStroke = stroke(T.accent:Lerp(WHITE, 0.35), 1, 0.55)
+		bubbleStroke.Parent = bubble
+		onAccent(bubble, function()
+			bubble.BackgroundColor3 = T.accent
+			bubbleStroke.Color = T.accent:Lerp(WHITE, 0.35)
+		end)
+
+		if withImage then
+			local slot = new("Frame", {
+				Size = UDim2.fromOffset(120, 70),
+				BackgroundTransparency = 1,
+				LayoutOrder = 1,
+				Parent = bubble,
+			})
+			thumb(slot, 120, 70)
+		end
+
+		local base = thread.sf.AbsoluteSize.X / fitScale
+		if base < 100 then
+			base = 686
+		end
+
+		new("TextLabel", {
+			Size = UDim2.fromOffset(0, 0),
+			AutomaticSize = Enum.AutomaticSize.XY,
+			BackgroundTransparency = 1,
+			Text = text,
+			Font = UI_FONT_BOLD,
+			TextSize = FS.caption,
+			TextColor3 = WHITE,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = 2,
+			Parent = bubble,
+		}, {
+			new("UISizeConstraint", { MaxSize = Vector2.new(math.max(160, base * 0.75 - 26), 1e5) }),
+		})
+
+		task.defer(scrollToBottom, thread)
+	end
+
+	local function newAIRow(thread, model)
+		thread.n += 1
+		local row = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = thread.n,
+			Parent = thread.sf,
+		})
+		local avatar = new("Frame", {
+			Size = UDim2.fromOffset(28, 28),
+			Position = UDim2.fromOffset(0, 0),
+			BackgroundTransparency = 1,
+			Parent = row,
+		})
+		modelIcon(avatar, model, 28)
+
+		local body = new("Frame", {
+			Size = UDim2.new(1, -40, 0, 0),
+			Position = UDim2.fromOffset(40, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Parent = row,
+		}, {
+			new("UIListLayout", { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		addTextLabel(body, 0, model.name, T.muted, FS.caption, true)
+		return row, body
+	end
+
+	local function addCodeBlock(body, order, code)
+		local codeSize = isMobile and 12.3 or 11
+		local size = TextService:GetTextSize(code, codeSize, CODE_FONT, Vector2.new(1e5, 1e5))
+		local bodyH = math.min(size.Y + 20, 190)
+
+		local blk = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 48 + bodyH),
+			BackgroundColor3 = T.well,
+			LayoutOrder = order,
+			ClipsDescendants = true,
+			Parent = body,
+		}, {
+			corner(R.lg),
+			stroke(T.divider, 1, 0),
+		})
+
+		label({
+			Text = "LUAU",
+			Size = UDim2.fromOffset(60, 48),
+			Position = UDim2.fromOffset(14, 0),
+			Color = T.info,
+			Bold = true,
+			TextSize = FS.micro,
+			Parent = blk,
+		})
+
+		local runBtn = button({
+			Text = "Run",
+			Style = "primary",
+			Radius = 7,
+			Size = UDim2.fromOffset(64, 40),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -8, 0, 24),
+			TextSize = FS.micro,
+			Parent = blk,
+		})
+		local openBtn = button({
+			Text = "Open in editor",
+			Style = "gray",
+			Radius = 7,
+			Size = UDim2.fromOffset(136, 40),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -78, 0, 24),
+			TextSize = FS.micro,
+			Parent = blk,
+		})
+
+		new("Frame", {
+			Size = UDim2.new(1, 0, 0, 1),
+			Position = UDim2.fromOffset(0, 47),
+			BackgroundColor3 = T.divider,
+			BorderSizePixel = 0,
+			Parent = blk,
+		})
+
+		local sc = new("ScrollingFrame", {
+			Size = UDim2.new(1, 0, 1, -48),
+			Position = UDim2.fromOffset(0, 48),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 6,
+			ScrollBarImageColor3 = T.lineStrong,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.XY,
+			ScrollingDirection = Enum.ScrollingDirection.XY,
+			Parent = blk,
+		})
+
+		local codeLabel = new("TextLabel", {
+			Size = UDim2.fromOffset(0, 0),
+			AutomaticSize = Enum.AutomaticSize.XY,
+			Position = UDim2.fromOffset(14, 10),
+			BackgroundTransparency = 1,
+			RichText = true,
+			TextWrapped = false,
+			Font = CODE_FONT,
+			TextSize = 11,
+			TextColor3 = T.text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Text = "",
+			Parent = sc,
+		})
+
+		runBtn.MouseButton1Click:Connect(function()
+			task.spawn(runScript, code, "AI snippet", function(isRunning)
+				runBtn.Text = isRunning and "Running" or "Run"
+			end)
+		end)
+		openBtn.MouseButton1Click:Connect(function()
+			fileCounter += 1
+			newFile("ai_snippet" .. fileCounter .. ".lua", code)
+			setTab("Executor")
+			toast("Opened in a new editor tab")
+		end)
+
+		return function(partial)
+			codeLabel.Text = highlight(partial)
+		end
+	end
+
+	local function has(p, word)
+		return p:find(word, 1, true) ~= nil
+	end
+
+	local CODE_SNIPPETS = {
+		spin = [[local RunService = game:GetService("RunService")
+
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.Size = Vector3.new(4, 1, 4)
+	part.Position = Vector3.new(0, 10, 0)
+	part.Parent = workspace
+
+	RunService.Heartbeat:Connect(function(dt)
+		part.CFrame *= CFrame.Angles(0, math.rad(90) * dt, 0)
+	end)]],
+		fps = [[local RunService = game:GetService("RunService")
+
+	local frames, last = 0, os.clock()
+
+	RunService.RenderStepped:Connect(function()
+		frames += 1
+		local now = os.clock()
+		if now - last >= 1 then
+			print("FPS: " .. frames)
+			frames, last = 0, now
+		end
+	end)]],
+		players = [[local Players = game:GetService("Players")
+
+	for index, plr in ipairs(Players:GetPlayers()) do
+		print(index, plr.Name, plr.UserId)
+	end
+
+	Players.PlayerAdded:Connect(function(plr)
+		print(plr.Name .. " joined")
+	end)]],
+		tween = [[local TweenService = game:GetService("TweenService")
+
+	local part = workspace:FindFirstChild("Part") or Instance.new("Part", workspace)
+	part.Anchored = true
+
+	local info = TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true)
+	local goal = {
+		Position = part.Position + Vector3.new(0, 10, 0),
+		Color = Color3.fromRGB(64, 214, 190),
+	}
+
+	TweenService:Create(part, info, goal):Play()]],
+		hello = [[print("Hello from TBO!")
+	warn("This is a warning")]],
+		screenshot = [[local Players = game:GetService("Players")
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "FromScreenshot"
+	gui.ResetOnSpawn = false
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromOffset(320, 200)
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Parent = gui
+
+	Instance.new("UICorner", frame)
+	Instance.new("UIListLayout", frame)
+
+	gui.Parent = game:GetService("CoreGui")]],
+	}
+
+	local function fakeReply(mode, prompt, model, hasImage)
+		local p = prompt:lower()
+		local segs = {}
+		local function text(t) table.insert(segs, { kind = "text", text = t }) end
+		local function code(c) table.insert(segs, { kind = "code", text = c }) end
+
+		if mode == "chat" then
+			if hasImage then
+				text("I can see the image you attached. It's a placeholder in this mock-up, so I'm only pretending, but a real vision model would describe the layout, colors and spacing here.")
+			elseif p:match("^hi%f[%W]") or p:match("^hey%f[%W]") or has(p, "hello") then
+				text("Hey! I'm a simulated assistant living inside TBO. Ask me about Luau, tweens or UI layout, or switch to Coding for script snippets.")
+			elseif has(p, "what can you do") or has(p, "help") then
+				text("In this mock-up I can show off the interface: switch between Chat and Coding, attach an image, and watch replies stream in.")
+				text("None of it is real AI. Every answer is pre-written, so the point is to test how the UI feels.")
+			elseif has(p, "tween") then
+				text("A tween smoothly changes a property from its current value to a goal over time. You create a TweenInfo (duration, easing style, direction), then call TweenService:Create with the object and a table of goal values.")
+				code([[local TweenService = game:GetService("TweenService")
+
+	local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad)
+	TweenService:Create(workspace.Part, info, { Transparency = 0.5 }):Play()]])
+			elseif p:match("%f[%w]ui%f[%W]") or has(p, "design") or has(p, "layout") then
+				text("A few ideas that work well for dark tool UIs: keep one accent color, use two surface shades to create depth, give every button a hover state, and make touch targets at least 40 pixels tall on mobile.")
+				text("Use UIListLayout and scale-based sizes so the window survives rotation and resizing.")
+			elseif has(p, "luau") or has(p, "lua") then
+				text("Luau is Roblox's fast, gradually typed dialect of Lua. It adds type annotations, compound assignment like += and a built-in task library for scheduling.")
+			else
+				text("Good question. This assistant is a mock-up, so I can't reason about it for real, but a real model would answer here. Try asking about Luau, tweens or UI design.")
+			end
+		else
+			if hasImage then
+				text("Using your screenshot as a reference, I'd start with a ScreenGui and a centered Frame, then add layouts and corners to match. Here's a starting point:")
+				code(CODE_SNIPPETS.screenshot)
+			elseif has(p, "spin") or has(p, "rotate") or has(p, "part") then
+				text("Here's a part that spins forever. It runs on Heartbeat and uses delta time, so the speed stays the same at any frame rate.")
+				code(CODE_SNIPPETS.spin)
+			elseif has(p, "fps") or has(p, "frame rate") then
+				text("This counts frames and prints the total once per second.")
+				code(CODE_SNIPPETS.fps)
+			elseif has(p, "player") then
+				text("This lists everyone currently in the server and announces new arrivals.")
+				code(CODE_SNIPPETS.players)
+			elseif has(p, "tween") or has(p, "fade") or has(p, "animate") then
+				text("Here's a looping tween that moves a part up and changes its color.")
+				code(CODE_SNIPPETS.tween)
+			elseif has(p, "print") or has(p, "hello") then
+				code(CODE_SNIPPETS.hello)
+			else
+				text("I can't build that for real in this mock-up, but here's the kind of scaffold a model would return:")
+				local summary = prompt:gsub("[\r\n]+", " ")
+				local len = utf8.len(summary)
+				if len and len > 60 then
+					summary = summary:sub(1, utf8.offset(summary, 61) - 1)
+				elseif not len and #summary > 60 then
+					summary = summary:sub(1, 60)
+				end
+				code(string.format('-- Request: %s\nlocal Players = game:GetService("Players")\n\nlocal function main()\n\tprint("TODO: implement your idea here")\nend\n\nmain()', summary))
+			end
+		end
+
+		table.insert(segs, { kind = "note", text = "Simulated response from " .. model.name })
+		return segs
+	end
+
+	local function prefix(s, n)
+		local ok, off = pcall(utf8.offset, s, n + 1)
+		if ok and off then
+			return s:sub(1, off - 1)
+		end
+		return s:sub(1, n)
+	end
+
+	local function typewrite(thread, full, step, apply, alive)
+		local n = utf8.len(full) or #full
+		local i = 0
+		while i < n do
+			if not alive() then
+				return false
+			end
+			i = math.min(n, i + step)
+			apply(prefix(full, i))
+			scrollToBottom(thread)
+			task.wait(0.02)
+		end
+		return true
+	end
+
+
+	local runId = 0
+	local busy = false
+
+	local function clearAttachment()
+		pendingImage = false
+		layoutAI()
+	end
+
+	send = function(raw)
+		local text = trim(raw or "")
+		if text == "" or busy then
+			return
+		end
+
+		local mode = aiMode
+		local thread = threads[mode]
+		local model = aiModel
+		local hadImage = pendingImage
+
+		thread.empty.Visible = false
+		addUserMessage(thread, text, hadImage)
+		clearAttachment()
+		aiInput.Text = ""
+
+		runId += 1
+		local myId = runId
+		busy = true
+		sendBtn.Text = "Stop"
+
+		local function alive()
+			return myId == runId
+		end
+
+		task.spawn(function()
+			local _, body = newAIRow(thread, model)
+			local status = addTextLabel(body, 1, "Thinking", T.muted, FS.body)
+			scrollToBottom(thread)
+
+			local per = model.think
+			local elapsed, dots = 0, 0
+			while elapsed < per and alive() do
+				dots = (dots % 3) + 1
+				status.Text = "Thinking" .. string.rep(".", dots)
+				task.wait(0.25)
+				elapsed += 0.25
+			end
+			status:Destroy()
+
+			local segments = fakeReply(mode, text, model, hadImage)
+			for idx, seg in ipairs(segments) do
+				if not alive() then
+					break
+				end
+				if seg.kind == "text" then
+					local l = addTextLabel(body, idx + 1, "", T.text, FS.body)
+					typewrite(thread, seg.text, model.speed, function(s)
+						l.Text = s
+					end, alive)
+				elseif seg.kind == "code" then
+					local update = addCodeBlock(body, idx + 1, seg.text)
+					typewrite(thread, seg.text, model.speed * 2, update, alive)
+				else
+					addTextLabel(body, idx + 1, seg.text, T.muted, FS.caption)
+				end
+			end
+
+			if alive() then
+				busy = false
+				sendBtn.Text = "Send"
+			else
+				addTextLabel(body, 99, "Stopped", T.muted, FS.caption)
+			end
+			scrollToBottom(thread)
+		end)
+	end
+
+	sendBtn.MouseButton1Click:Connect(function()
+		if busy then
+			runId += 1
+			busy = false
+			sendBtn.Text = "Send"
+		else
+			send(aiInput.Text)
+		end
+	end)
+
+	aiInput.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			send(aiInput.Text)
+		end
+	end)
+
+	attachBtn.MouseButton1Click:Connect(function()
+		if busy then
+			return
+		end
+		if pendingImage then
+			clearAttachment()
+		elseif not aiModel.vision then
+			toast(aiModel.name .. " can't read images", T.warn)
+		else
+			imageCounter += 1
+			pendingImage = true
+			chipName.Text = string.format("screenshot_%d.png", imageCounter)
+			layoutAI()
+		end
+	end)
+	chipRemove.MouseButton1Click:Connect(clearAttachment)
+
+	local cardRefs = {}
+
+	function refreshModelUI()
+		if modelIconSlot then
+			for _, c in ipairs(modelIconSlot:GetChildren()) do
+				c:Destroy()
+			end
+			modelIcon(modelIconSlot, aiModel, AI_H - 10)
+			modelNameLabel.Text = aiModel.name
+		end
+
+		for _, th in pairs(threads) do
+			for _, c in ipairs(th.iconSlot:GetChildren()) do
+				c:Destroy()
+			end
+			modelIcon(th.iconSlot, aiModel, 44)
+		end
+
+		aiInput.PlaceholderText = aiMode == "code" and "Describe a script..." or ("Message " .. aiModel.name)
+		attachBtn.TextColor3 = aiModel.vision and T.text or T.faint
+
+		for id, ref in pairs(cardRefs) do
+			local selected = (id == aiModel.id)
+			ref.sel.Enabled = selected
+			ref.base.Enabled = not selected
+		end
+	end
+
+	function setMode(mode)
+		aiMode = mode
+		for m, th in pairs(threads) do
+			th.holder.Visible = (m == mode)
+		end
+		tween(segPill, 0.18, { Position = mode == "chat" and UDim2.new(0, 3, 0, 3) or UDim2.new(0.5, 3, 0, 3) })
+		chatSegBtn.TextColor3 = mode == "chat" and WHITE or T.muted
+		codeSegBtn.TextColor3 = mode == "code" and WHITE or T.muted
+		aiInput.PlaceholderText = mode == "code" and "Describe a script..." or ("Message " .. aiModel.name)
+		layoutAI()
+	end
+
+	chatSegBtn.MouseButton1Click:Connect(function()
+		setMode("chat")
+	end)
+	codeSegBtn.MouseButton1Click:Connect(function()
+		setMode("code")
+	end)
+
+	if ENABLE_MODEL_SELECTOR then
+		local picker = new("TextButton", {
+			Text = "",
+			AutoButtonColor = false,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = T.overlay,
+			BackgroundTransparency = 0.35,
+			Visible = false,
+			ZIndex = 30,
+			Parent = aiPanel,
+		}, { corner(R.lg) })
+
+		local sheet = new("Frame", {
+			Active = true,
+			Size = UDim2.new(1, -40, 1, -24),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			BackgroundColor3 = T.surface2,
+			Parent = picker,
+		}, {
+			corner(R.lg),
+			stroke(T.lineStrong, 1, 0),
+			new("UISizeConstraint", { MaxSize = Vector2.new(440, 320) }),
+		})
+
+		label({
+			Text = "Choose a model",
+			Size = UDim2.new(1, -60, 0, 44),
+			Position = UDim2.fromOffset(18, 0),
+			Bold = true,
+			TextSize = FS.title,
+			Parent = sheet,
+		})
+
+		local pickerClose = new("TextButton", {
+			Text = "×",
+			Size = UDim2.fromOffset(32, 32),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 6),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Font = UI_FONT_BOLD,
+			TextSize = 19,
+			TextColor3 = T.muted,
+			Parent = sheet,
+		})
+
+		local modelList = new("ScrollingFrame", {
+			Size = UDim2.new(1, 0, 1, -44),
+			Position = UDim2.fromOffset(0, 44),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 6,
+			ScrollBarImageColor3 = T.lineStrong,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			Parent = sheet,
+		}, {
+			new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+			new("UIPadding", {
+				PaddingLeft = UDim.new(0, 12),
+				PaddingRight = UDim.new(0, 12),
+				PaddingBottom = UDim.new(0, 12),
+			}),
+		})
+
+		local function selectModel(model)
+			aiModel = model
+			if pendingImage and not model.vision then
+				clearAttachment()
+				toast(model.name .. " can't read images, attachment removed", T.warn)
+			else
+				toast("Using " .. model.name)
+			end
+			refreshModelUI()
+			picker.Visible = false
+			log("info", "AI model set to " .. model.name)
+
+			local th = threads[aiMode]
+			if th.n > 0 then
+				addNote(th, "Switched to " .. model.name)
+			end
+		end
+
+		for i, model in ipairs(MODELS) do
+			local card = new("TextButton", {
+				Text = "",
+				Size = UDim2.new(1, 0, 0, 72),
+				BackgroundColor3 = T.surface,
+				AutoButtonColor = false,
+				LayoutOrder = i,
+				Parent = modelList,
+			}, { corner(R.md) })
+
+			local baseStroke = stroke(T.line, 1, 0)
+			baseStroke.Parent = card
+			local selStroke = new("UIStroke", {
+				Color = T.accent,
+				Thickness = 2,
+				Enabled = false,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Parent = card,
+			})
+			onAccent(selStroke, function()
+				selStroke.Color = T.accent
+			end)
+
+			local iconSlot = new("Frame", {
+				Size = UDim2.fromOffset(42, 42),
+				Position = UDim2.fromOffset(12, 15),
+				BackgroundTransparency = 1,
+				Parent = card,
+			})
+			modelIcon(iconSlot, model, 42)
+
+			label({
+				Text = model.name,
+				Size = UDim2.new(1, -80, 0, 18),
+				Position = UDim2.fromOffset(64, 9),
+				Bold = true,
+				TextSize = FS.heading,
+				Truncate = true,
+				Parent = card,
+			})
+			label({
+				Text = model.blurb,
+				Size = UDim2.new(1, -80, 0, 15),
+				Position = UDim2.fromOffset(64, 28),
+				Color = T.muted,
+				TextSize = FS.caption,
+				Truncate = true,
+				Parent = card,
+			})
+
+			local tagRow = new("Frame", {
+				Size = UDim2.new(1, -80, 0, 18),
+				Position = UDim2.fromOffset(64, 46),
+				BackgroundTransparency = 1,
+				Parent = card,
+			}, {
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					Padding = UDim.new(0, 6),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+				}),
+			})
+			for ti, tag in ipairs(model.tags) do
+				tagPill(tagRow, tag, ti)
+			end
+
+			cardRefs[model.id] = { base = baseStroke, sel = selStroke }
+
+			card.MouseButton1Click:Connect(function()
+				selectModel(model)
+			end)
+		end
+
+		modelBtn.MouseButton1Click:Connect(function()
+			refreshModelUI()
+			picker.Visible = true
+		end)
+		pickerClose.MouseButton1Click:Connect(function()
+			picker.Visible = false
+		end)
+		picker.MouseButton1Click:Connect(function()
+			picker.Visible = false
+		end)
+	end
+end)
+section("Settings", function()
+	local settingsRoot = pageRoots.Settings
+	pageHeader(settingsRoot, "Settings", "Customize how TBO looks and behaves", "PREFERENCES")
+
+	local settingsList = new("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -59),
+		Position = UDim2.fromOffset(0, 59),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = T.lineStrong,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Parent = settingsRoot,
+	}, {
+		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		new("UIPadding", { PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) }),
+	})
+	table.insert(layoutHooks, function()
+		if isMobile then
+			settingsList.Position = UDim2.fromOffset(0, 50)
+			settingsList.Size = UDim2.new(1, 0, 1, -50)
+		else
+			settingsList.Position = UDim2.fromOffset(0, 59)
+			settingsList.Size = UDim2.new(1, 0, 1, -59)
+		end
+	end)
+
+	local function sectionLabel(order, text)
+		local holder = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 22),
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = settingsList,
+		})
+		local bar = new("Frame", {
+			Size = UDim2.fromOffset(3, 14),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(0, 11),
+			BackgroundColor3 = T.accent,
+			BorderSizePixel = 0,
+			Parent = holder,
+		}, { corner(2) })
+		onAccent(bar, function()
+			bar.BackgroundColor3 = T.accent
+		end)
+		label({
+			Text = string.upper(text),
+			Size = UDim2.new(1, -10, 1, 0),
+			Position = UDim2.fromOffset(10, 0),
+			Bold = true,
+			TextSize = FS.micro,
+			Color = T.muted,
+			Parent = holder,
+		})
+		return holder
+	end
+
+	local function settingsGroup(order)
+		local card = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = T.card,
+			LayoutOrder = order,
+			Parent = settingsList,
+		}, {
+			corner(R.lg),
+			stroke(T.line, 1, 0),
+			new("UIPadding", {
+				PaddingTop = UDim.new(0, 2),
+				PaddingBottom = UDim.new(0, 2),
+				PaddingLeft = UDim.new(0, 12),
+				PaddingRight = UDim.new(0, 12),
+			}),
+			new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		return card
+	end
+
+	local function toggle(parent, initial, onChange)
+		local on = initial == true
+		local track = new("Frame", {
+			Size = UDim2.fromOffset(50, 28),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -2, 0.5, 0),
+			BackgroundColor3 = T.trackOff,
+			Parent = parent,
+		}, {
+			corner(14),
+			stroke(Color3.fromRGB(44, 54, 69), 1, 0),
+		})
+		local trackStroke = track:FindFirstChildOfClass("UIStroke")
+
+		local knob = new("Frame", {
+			Size = UDim2.fromOffset(22, 22),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = on and UDim2.new(1, -25, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+			BackgroundColor3 = on and WHITE or T.knobOff,
+			Parent = track,
+		}, { corner(11) })
+
+		local function paint(animate)
+			local targetBg = on and T.accent or T.trackOff
+			local targetPos = on and UDim2.new(1, -25, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
+			local targetKnob = on and WHITE or T.knobOff
+			local targetStroke = on and T.accent or Color3.fromRGB(44, 54, 69)
+			if animate then
+				tween(track, 0.16, { BackgroundColor3 = targetBg })
+				if trackStroke then
+					tween(trackStroke, 0.16, { Color = targetStroke })
+				end
+				tween(knob, 0.16, { Position = targetPos, BackgroundColor3 = targetKnob })
+			else
+				track.BackgroundColor3 = targetBg
+				if trackStroke then
+					trackStroke.Color = targetStroke
+				end
+				knob.Position = targetPos
+				knob.BackgroundColor3 = targetKnob
+			end
+		end
+
+		paint(false)
+		onAccent(track, function()
+			paint(false)
+		end)
+
+		local function flip()
+			on = not on
+			paint(true)
+			onChange(on)
+		end
+		local rowHit = parent:FindFirstChild("RowHit")
+		if rowHit then
+			rowHit.MouseButton1Click:Connect(flip)
+		end
+		return function(v)
+			on = v == true
+			paint(false)
+		end
+	end
+
+	local function settingRow(parent, order, title, description, opts)
+		opts = opts or {}
+		local rowH = opts.height or 68
+		local row = new("Frame", {
+			Size = UDim2.new(1, 0, 0, rowH),
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = parent,
+		})
+		if opts.hit ~= false then
+			new("TextButton", {
+				Name = "RowHit",
+				Text = "",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				ZIndex = 1,
+				Parent = row,
+			})
+		end
+		local rightPad = opts.rightPad or 72
+		label({
+			Text = title,
+			Size = UDim2.new(1, -rightPad, 0, 22),
+			Position = UDim2.fromOffset(0, 8),
+			Bold = true,
+			TextSize = 13,
+			Truncate = true,
+			ZIndex = 2,
+			Parent = row,
+		})
+		label({
+			Text = description,
+			Size = UDim2.new(1, -rightPad, 0, 32),
+			Position = UDim2.fromOffset(0, 31),
+			Color = T.muted,
+			TextSize = FS.caption,
+			Wrapped = true,
+			LineHeight = 1.12,
+			AlignY = Enum.TextYAlignment.Top,
+			ZIndex = 2,
+			Parent = row,
+		})
+		if opts.divider ~= false then
+			new("Frame", {
+				Size = UDim2.new(1, 0, 0, 1),
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 0, 1, 0),
+				BackgroundColor3 = T.divider,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+				Parent = row,
+			})
+		end
+		return row
+	end
+
+	sectionLabel(0, "Appearance")
+	local appearanceCard = settingsGroup(1)
+
+	do
+		local row = settingRow(appearanceCard, 1, "Syntax highlighting", "Color keywords, strings, and comments", {
+			divider = true,
+		})
+		toggle(row, state.highlight, function(on)
+			state.highlight = on
+			colorLabel.Visible = on
+			box.TextTransparency = on and 1 or 0
+			__tbo_setting_set("syntax_highlighting", on)
+			toast("Syntax highlighting: " .. (on and "ON" or "OFF"), on and T.ok or T.muted)
+		end)
+	end
+
+	do
+		local row = settingRow(appearanceCard, 2, "Notifications", "Show a short toast after actions", {
+			divider = true,
+		})
+		toggle(row, state.toasts, function(on)
+			state.toasts = on
+			__tbo_setting_set("notifications", on)
+			if on then
+				toast("Notifications enabled", T.ok)
+			end
+		end)
+	end
+
+	do
+		local row = settingRow(appearanceCard, 3, "Accent color", "Recolors buttons and highlights", {
+			height = 112,
+			rightPad = 12,
+			divider = false,
+			hit = false,
+		})
+
+		local swatchRow = new("Frame", {
+			Size = UDim2.new(0, 0, 0, 46),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Position = UDim2.fromOffset(0, 54),
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Parent = row,
+		}, {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 10),
+			}),
+		})
+
+		local swatches = {}
+		local function markSelected()
+			for _, item in ipairs(swatches) do
+				local selected = item.preset.key == state.accent
+				item.ring.Thickness = selected and 2 or 0
+				item.dot.Visible = selected
+			end
+		end
+
+		for i, preset in ipairs(PRESETS) do
+			local p = preset
+			local sw = new("TextButton", {
+				Text = "",
+				Size = UDim2.fromOffset(42, 42),
+				BackgroundColor3 = p.color,
+				AutoButtonColor = false,
+				LayoutOrder = i,
+				ZIndex = 3,
+				Parent = swatchRow,
+			}, {
+				corner(21),
+				stroke(Color3.fromRGB(60, 68, 82), 1, 0.25),
+			})
+			local ring = new("UIStroke", {
+				Color = WHITE,
+				Thickness = 0,
+				Transparency = 0,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Parent = sw,
+			})
+			local dot = new("Frame", {
+				Size = UDim2.fromOffset(8, 8),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				BackgroundColor3 = WHITE,
+				Visible = false,
+				Parent = sw,
+			}, { corner(4) })
+			table.insert(swatches, { sw = sw, ring = ring, dot = dot, preset = p })
+			sw.MouseButton1Click:Connect(function()
+				setAccent(p.color)
+				state.accent = p.key
+				markSelected()
+				__tbo_setting_set("accent", p.key)
+				toast("Accent: " .. p.name, p.color)
+			end)
+		end
+		markSelected()
+	end
+
+	sectionLabel(2, "Security")
+	label({
+		Text = "Executor permissions. Changes apply immediately.",
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = 3,
+		Color = T.muted,
+		TextSize = FS.caption,
+		Truncate = true,
+		Parent = settingsList,
+	})
+
+	local securityCard = settingsGroup(4)
+
+	local SECURITY_ROWS = {
+		{
+			key = "allowrobux",
+			title = "Allow Robux",
+			desc = "Allows purchase and Robux-related executor methods.",
+			default = false,
+			toastOn = "Allow Robux enabled",
+			toastOff = "Allow Robux disabled",
+		},
+		{
+			key = "allowteleports",
+			title = "Allow Teleports",
+			desc = "Allows scripts to queue and run after teleporting.",
+			default = true,
+			toastOn = "Allow Teleports enabled",
+			toastOff = "Allow Teleports disabled",
+		},
+		{
+			key = "disableantiscam",
+			title = "Disable Anti-Scam",
+			desc = "Lifts remaining unsafe-method security filters.",
+			default = false,
+			toastOn = "Anti-Scam filters disabled",
+			toastOff = "Anti-Scam filters restored",
+		},
+		{
+			key = "useraknet",
+			title = "Use RakNet",
+			desc = "Enables RakNet packet hooks and APIs.",
+			default = true,
+			toastOn = "RakNet hooks enabled",
+			toastOff = "RakNet hooks disabled",
+		},
+	}
+
+	for i, cfg in ipairs(SECURITY_ROWS) do
+		local item = cfg
+		local initial = state.security[item.key]
+		if type(initial) ~= "boolean" then
+			initial = __tbo_setting_bool(item.key, item.default)
+			state.security[item.key] = initial
+		end
+		local row = settingRow(securityCard, i, item.title, item.desc, {
+			divider = i < #SECURITY_ROWS,
+		})
+		toggle(row, initial, function(on)
+			state.security[item.key] = on
+			if item.key == "allowrobux" then
+				__tbo_setting_set("allowrobux", on)
+			elseif item.key == "allowteleports" then
+				__tbo_setting_set("allowteleports", on)
+			elseif item.key == "disableantiscam" then
+				__tbo_setting_set("disableantiscam", on)
+			elseif item.key == "useraknet" then
+				__tbo_setting_set("useraknet", on)
+			else
+				__tbo_setting_set(item.key, on)
+			end
+			toast(on and item.toastOn or item.toastOff, on and T.ok or T.warn)
+		end)
+	end
+
+	local helpCard = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = T.input,
+		LayoutOrder = 5,
+		Parent = settingsList,
+	}, {
+		corner(R.lg),
+		stroke(T.line, 1, 0),
+		new("UIPadding", {
+			PaddingTop = UDim.new(0, 12),
+			PaddingBottom = UDim.new(0, 12),
+			PaddingLeft = UDim.new(0, 14),
+			PaddingRight = UDim.new(0, 14),
+		}),
+		new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	label({
+		Text = "Shortcuts & tips",
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = 1,
+		Bold = true,
+		TextSize = 13,
+		Parent = helpCard,
+	})
+	label({
+		Text = "RightShift shows or hides the panel. Cloud search uses the API URL set at the top of the script.",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 2,
+		Color = T.muted,
+		TextSize = FS.caption,
+		Wrapped = true,
+		LineHeight = 1.3,
+		Parent = helpCard,
+	})
+end)
+local orb = new("TextButton", {
+	Text = "",
+	Size = UDim2.fromOffset(MOBILE_ORB, MOBILE_ORB),
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 16, 0.5, 0),
+	BackgroundColor3 = Color3.fromRGB(16, 20, 28),
+	AutoButtonColor = false,
+	Active = true,
+	Visible = false,
+	ZIndex = 40,
+	Parent = dock,
+}, {
+	corner(MOBILE_ORB / 2),
+	stroke(T.accent, 2, 0.35),
+})
+pcall(function()
+	local dd = Instance.new("UIDragDetector")
+	dd.Name = "OrbDrag"
+	dd.Parent = orb
+	pcall(function()
+		dd.Enabled = false
+	end)
+end)
+local orbStroke = orb:FindFirstChildOfClass("UIStroke")
+onAccent(orb, function()
+	if orbStroke then
+		orbStroke.Color = T.accent
+	end
+end)
+
+local orbLogo = brandMark(orb, MOBILE_ORB_LOGO, MOBILE_ORB_LOGO / 2)
+orbLogo.AnchorPoint = Vector2.new(0.5, 0.5)
+orbLogo.Position = UDim2.fromScale(0.5, 0.5)
+
+orb.MouseEnter:Connect(function()
+	if orbStroke then
+		tween(orbStroke, 0.14, { Transparency = 0.15 })
+	end
+	tween(orb, 0.14, { BackgroundColor3 = T.surface3 })
+end)
+orb.MouseLeave:Connect(function()
+	if orbStroke then
+		tween(orbStroke, 0.14, { Transparency = 0.35 })
+	end
+	tween(orb, 0.14, { BackgroundColor3 = Color3.fromRGB(16, 20, 28) })
+end)
+
+local RAIL_ITEMS = {
+	{ page = "Scripts", icon = "home", tip = "Scripts" },
+	{ page = "Executor", icon = "executor", tip = "Executor" },
+	{ page = "Cloud", icon = "cloud", tip = "Cloud scripts" },
+	{ page = "AI", icon = "ai", tip = "AI assistant" },
+	{ page = "Settings", icon = "settings", tip = "Settings" },
+	{ page = "Console", icon = "console", tip = "Console" },
+	{ page = "__exit", icon = "exit", tip = "Exit" },
+}
+
+local railButtons = {}
+local railExitBtn
+
+local tip = new("Frame", {
+	Size = UDim2.fromOffset(0, 26),
+	AutomaticSize = Enum.AutomaticSize.X,
+	AnchorPoint = Vector2.new(1, 0.5),
+	BackgroundColor3 = T.card,
+	Visible = false,
+	ZIndex = 20,
+	Parent = dock,
+}, {
+	corner(R.sm),
+	stroke(T.lineStrong, 1, 0),
+	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+})
+local tipLabel = label({
+	Text = "",
+	Size = UDim2.fromOffset(0, 26),
+	AutomaticSize = Enum.AutomaticSize.X,
+	TextSize = FS.micro,
+	Parent = tip,
+})
+tipLabel.ZIndex = 21
+
+local function railStyle(r, active, hovered, animate)
+	local bg
+	if active then
+		bg = T.accent:Lerp(T.railBg, 0.85)
+	elseif hovered then
+		bg = T.surface2
+	else
+		bg = T.railBg
+	end
+	local strokeColor = active and T.accent or (hovered and T.lineStrong or T.line)
+	local strokeTrans = active and 0.62 or (hovered and 0 or 1)
+	local fg = active and T.railActiveFg or (hovered and T.text or T.railIcon)
+	if animate then
+		tween(r.button, 0.14, { BackgroundColor3 = bg })
+		tween(r.stroke, 0.14, { Color = strokeColor, Transparency = strokeTrans })
+	else
+		r.button.BackgroundColor3 = bg
+		r.stroke.Color = strokeColor
+		r.stroke.Transparency = strokeTrans
+	end
+	r.icon.setColor(fg, bg, animate)
+end
+
+local function paintRailButtons(animate)
+	for _, item in ipairs(RAIL_ITEMS) do
+		local r = railButtons[item.page]
+		if r then
+			railStyle(r, item.page == activeTab, false, animate)
+		end
+	end
+end
+
+local function makeRailButton(item, order, parent)
+	local b = new("TextButton", {
+		Text = "",
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundColor3 = T.railBg,
+		AutoButtonColor = false,
+		LayoutOrder = order,
+		Parent = parent,
+	}, { corner(9) })
+	local bStroke = stroke(T.line, 1, 1)
+	bStroke.Parent = b
+	local icon = makeIcon(item.icon, b)
+	local entry = { button = b, icon = icon, stroke = bStroke }
+	railButtons[item.page] = entry
+
+	b.MouseEnter:Connect(function()
+		if item.page ~= activeTab then
+			railStyle(entry, false, true, true)
+		end
+		if not UserInputService.TouchEnabled then
+			local rel = (b.AbsolutePosition - dock.AbsolutePosition) / fitScale
+			tipLabel.Text = item.tip
+			if isPortrait then
+				tip.Position = UDim2.fromOffset(rel.X + 28, rel.Y)
+				tip.AnchorPoint = Vector2.new(0.5, 1)
+			else
+				tip.Position = UDim2.fromOffset(rel.X - 8, rel.Y + 20)
+				tip.AnchorPoint = Vector2.new(1, 0.5)
+			end
+			tip.Visible = true
+		end
+	end)
+	b.MouseLeave:Connect(function()
+		tip.Visible = false
+		if item.page ~= activeTab then
+			railStyle(entry, false, false, true)
+		end
+	end)
+	local function activate()
+		if item.page == "__exit" then
+			if EXIT_DESTROYS_UI then
+				gui:Destroy()
+			else
+				setVisible(false)
+			end
+		else
+			setTab(item.page)
+		end
+	end
+	b.MouseButton1Click:Connect(activate)
+	return entry
+end
+
+do
+	local navOrder = 0
+	for _, item in ipairs(RAIL_ITEMS) do
+		if item.page == "__exit" then
+			railExitBtn = makeRailButton(item, 99, rail)
+		else
+			navOrder += 1
+			makeRailButton(item, navOrder, railNav)
+		end
+	end
+end
+
+local orbPlacementKey = nil
+table.insert(layoutHooks, function(_, _, _, _, portrait)
+	local key = (isMobile and "m" or "d") .. (portrait and "p" or "l")
+	if portrait then
+		if isMobile then
+			local navW = railNav.Size.X.Offset
+			local itemW = (navW > 0 and navW < 42 * 6 + 14) and math.max(34, math.floor((navW - 14) / 6)) or 42
+			for _, r in pairs(railButtons) do
+				r.button.Size = UDim2.fromOffset(itemW, 42)
+			end
+			if railExitBtn then
+				railExitBtn.button.Size = UDim2.fromOffset(42, 42)
+				railExitBtn.button.AnchorPoint = Vector2.new(1, 0.5)
+				railExitBtn.button.Position = UDim2.new(1, -6, 0.5, 0)
+			end
+		else
+			for _, r in pairs(railButtons) do
+				r.button.Size = UDim2.fromOffset(48, 42)
+			end
+			if railExitBtn then
+				railExitBtn.button.Size = UDim2.fromOffset(42, 42)
+				railExitBtn.button.AnchorPoint = Vector2.new(1, 0.5)
+				railExitBtn.button.Position = UDim2.new(1, -10, 0.5, 0)
+			end
+		end
+		if orbPlacementKey ~= key then
+			orbPlacementKey = key
+			orb.AnchorPoint = Vector2.new(1, 1)
+			if isMobile then
+				orb.Position = UDim2.new(1, -20, 1, -20)
+			else
+				orb.Position = UDim2.new(1, -18, 1, -(NAV_H + 13))
+			end
+		end
+	else
+		if isMobile then
+			for _, r in pairs(railButtons) do
+				r.button.Size = UDim2.fromOffset(44, 44)
+			end
+			if railExitBtn then
+				railExitBtn.button.Size = UDim2.fromOffset(44, 44)
+				railExitBtn.button.AnchorPoint = Vector2.new(0.5, 1)
+				railExitBtn.button.Position = UDim2.new(0.5, 0, 1, -6)
+			end
+		else
+			for _, r in pairs(railButtons) do
+				r.button.Size = UDim2.fromOffset(40, 40)
+			end
+			if railExitBtn then
+				railExitBtn.button.Size = UDim2.fromOffset(40, 40)
+				railExitBtn.button.AnchorPoint = Vector2.new(0.5, 1)
+				railExitBtn.button.Position = UDim2.new(0.5, 0, 1, -12)
+			end
+		end
+		if orbPlacementKey ~= key then
+			orbPlacementKey = key
+			if isMobile then
+				orb.AnchorPoint = Vector2.new(0, 0.5)
+				orb.Position = UDim2.new(0, 16, 0.5, 0)
+			else
+				orb.AnchorPoint = Vector2.new(1, 0.5)
+				orb.Position = UDim2.new(1, -28, 0.5, 0)
+			end
+		end
+	end
+	paintRailButtons(false)
+end)
+
+onAccent(rail, function()
+	if activeTab then
+		paintRailButtons(false)
+	end
+end)
+
+local TAB_INDEX = {}
+for i, item in ipairs(RAIL_ITEMS) do
+	TAB_INDEX[item.page] = i
+end
+
+setTab = function(name)
+	if name == activeTab then
+		return
+	end
+	releaseFocus()
+
+	local prevName = activeTab
+	activeTab = name
+	topbarPage.Text = name
+	paintRailButtons(prevName ~= nil)
+
+	for n, p in pairs(pages) do
+		if n ~= name and n ~= prevName then
+			p.Visible = false
+		end
+	end
+
+	local page = pages[name]
+	if prevName then
+		local dir = (TAB_INDEX[name] > TAB_INDEX[prevName]) and 1 or -1
+		local prev = pages[prevName]
+
+		page.Position = UDim2.fromOffset(dir * stageW, 0)
+		page.Visible = true
+		tween(prev, 0.26, { Position = UDim2.fromOffset(-dir * stageW, 0) }, Enum.EasingStyle.Quint)
+		tween(page, 0.26, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
+
+		task.delay(0.28, function()
+			if activeTab ~= prevName then
+				prev.Visible = false
+				prev.Position = UDim2.fromOffset(0, 0)
+			end
+		end)
+	else
+		page.Position = UDim2.fromOffset(0, 0)
+		page.Visible = true
+	end
+
+	task.defer(resizeEditor)
+end
+
+local slideToken = 0
+local SLIDE_IN, SLIDE_OUT = 0.26, 0.2
+
+local function shiftX(pos, dx)
+	return UDim2.new(pos.X.Scale, pos.X.Offset + dx, pos.Y.Scale, pos.Y.Offset)
+end
+
+setVisible = function(visible)
+	if visible == isOpen then
+		return
+	end
+	isOpen = visible
+	slideToken += 1
+	local token = slideToken
+	tip.Visible = false
+
+	if visible then
+		__tbo_set_action("OPEN UI")
+		orb.Visible = false
+		shell.Visible = true
+		topbar.Visible = true
+		rail.Visible = true
+		stage.Visible = true
+		shell.Position = shiftX(panelBasePos, 18)
+		tween(shell, SLIDE_IN, { Position = panelBasePos }, Enum.EasingStyle.Quint)
+	else
+		releaseFocus()
+		uploadModalOpen = false
+		if closeUploadModal then
+			closeUploadModal()
+		end
+		tween(shell, SLIDE_OUT, { Position = shiftX(panelBasePos, 18) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+		task.delay(SLIDE_OUT + 0.04, function()
+			if token == slideToken and not isOpen then
+				shell.Visible = false
+				topbar.Visible = false
+				rail.Visible = false
+				stage.Visible = false
+				shell.Position = panelBasePos
+				orb.Visible = true
+			end
+		end)
+	end
+end
+
+
+do
+	local dragging, startX, startY, startPos, travelled = false, 0, 0, nil, 0
+	local function beginAt(px, py)
+		if not orb.Visible then
+			return
+		end
+		dragging, startX, startY, startPos, travelled = true, px, py, orb.Position, 0
+	end
+	local function inside(pos)
+		if not pos or orb.Parent == nil or not orb.Visible then
+			return false
+		end
+		local ap, asz = orb.AbsolutePosition, orb.AbsoluteSize
+		if not ap or not asz or asz.X <= 0 or asz.Y <= 0 then
+			return false
+		end
+		local slop = 8
+		return pos.X >= ap.X - slop
+			and pos.X <= ap.X + asz.X + slop
+			and pos.Y >= ap.Y - slop
+			and pos.Y <= ap.Y + asz.Y + slop
+	end
+	local function moved(pos)
+		if not dragging or not startPos or not pos then
+			return
+		end
+		local dx, dy = pos.X - startX, pos.Y - startY
+		local d = math.sqrt(dx * dx + dy * dy)
+		if d > travelled then
+			travelled = d
+		end
+		if travelled > 6 then
+			local scale = fitScale > 0 and fitScale or 1
+			local ndx, ndy = dx / scale, dy / scale
+			local ap = orb.AnchorPoint
+			local w = orb.Size.X.Offset
+			local h = orb.Size.Y.Offset
+			local xs, ys = startPos.X.Scale, startPos.Y.Scale
+			local rawX = startPos.X.Offset + ndx
+			local rawY = startPos.Y.Offset + ndy
+			local left = xs * virtualW + rawX - ap.X * w
+			local top = ys * virtualH + rawY - ap.Y * h
+			local margin = 2
+			local nleft = math.clamp(left, margin, math.max(margin, virtualW - w - margin))
+			local ntop = math.clamp(top, margin, math.max(margin, virtualH - h - margin))
+			orb.Position = UDim2.new(
+				xs,
+				rawX + (nleft - left),
+				ys,
+				rawY + (ntop - top)
+			)
+		end
+	end
+	local function finish()
+		if not dragging then
+			return
+		end
+		dragging = false
+		if travelled < 10 then
+			log("info", "orb tap - opening the panel")
+			setVisible(true)
+		end
+	end
+	local function isTouch(input)
+		return input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+	end
+	orb.InputBegan:Connect(function(input)
+		if not isTouch(input) then
+			return
+		end
+		local okp, pos = pcall(function()
+			return input.Position
+		end)
+		if okp then
+			beginAt(pos.X, pos.Y)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if not isTouch(input) or dragging then
+			return
+		end
+		local okp, pos = pcall(function()
+			return input.Position
+		end)
+		if okp and inside(pos) then
+			beginAt(pos.X, pos.Y)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement
+			and input.UserInputType ~= Enum.UserInputType.Touch
+		then
+			return
+		end
+		local okp, pos = pcall(function()
+			return input.Position
+		end)
+		if okp then
+			moved(pos)
+		end
+	end)
+	orb.InputEnded:Connect(function(input)
+		if isTouch(input) then
+			finish()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if isTouch(input) then
+			finish()
+		end
+	end)
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		setVisible(not isOpen)
+	end
+end)
+
+if camera then
+	pcall(function()
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			applyScale()
+			task.defer(resizeEditor)
+		end)
+	end)
+end
+
+do
+	local lastBeat = os.clock()
+	RunService.RenderStepped:Connect(function()
+		local nowClock = os.clock()
+		if nowClock - lastBeat >= 0.5 then
+			lastBeat = nowClock
+			uiBeat.Value = os.time()
+		end
+	end)
+end
+
+if not LOGO_URL then
+	local logoTries = 0
+	local function tryResolveLogo()
+		if LOGO_URL then
+			return
+		end
+		local url = __tbo_ui_icon_url()
+		if url then
+			LOGO_URL = url
+			for _, entry in ipairs(logoHolders) do
+				paintLogoHolder(entry)
+			end
+			return
+		end
+		logoTries += 1
+		if logoTries < 5 then
+			task.delay(0.35, tryResolveLogo)
+		end
+	end
+	task.delay(0.1, tryResolveLogo)
+end
+
+applyScale()
+refreshModelUI()
+setMode("chat")
+setTab("Executor")
+
+shell.Visible = false
+rail.Visible = false
+stage.Visible = false
+topbar.Visible = false
+orb.Visible = true
+
+pcall(function()
+	local left = __tbo_cg:FindFirstChild("TBOUIOLD")
+	if left then
+		left:Destroy()
+	end
+end)
+end
+
+local ok, err = xpcall(build, function(e)
+	return debug.traceback(tostring(e), 2)
+end)
+
+if ok and err == false then return 9 end
+if not ok then
+	table.insert(sectionErrors, "startup: " .. tostring(err))
+	warn("[TBO] startup failed: " .. tostring(err))
+
+	pcall(function()
+		local g = uiParent and uiParent:FindFirstChild("TBOUI")
+		if g then
+			g:Destroy()
+		end
+	end)
+	return 0
+end
+if #sectionErrors > 0 then
+	showErrors(sectionErrors)
+end
+
+return 1
+)TBOUI";
+static const unsigned long kUi2BlobLen = sizeof(kUi2Blob) - 1;
